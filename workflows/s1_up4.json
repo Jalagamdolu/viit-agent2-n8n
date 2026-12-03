@@ -1,0 +1,141 @@
+{
+  "id": "viit79s1upload04",
+  "name": "79 Util: upload 4 fresh TST101 test copies r3a-r3d (test only)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "8f665d60-7302-5294-bd8e-2d14c64bffbc",
+      "name": "Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fileSelector": "/files/data/fixtures/TST101_syllabus.pdf",
+        "options": {}
+      },
+      "id": "0ffa05eb-e8f8-59d8-bf6d-ab5f3242a3f3",
+      "name": "Read PDF",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const b=$input.first().binary; return ['a','b','c','d'].map(k=>({json:{name:'TST101_syllabus_r3'+k+'.pdf'},binary:b}));"
+      },
+      "id": "fce1b807-8f01-54a7-8f33-287e564ab254",
+      "name": "Four copies",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "name": "={{ $json.name }}",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1ah5JbHTn1khUt6I3MqfYh5BlSYRdJFvG",
+          "mode": "id"
+        },
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "54ddaa51-e39e-509f-8e08-c642bf3160e0",
+      "name": "Upload",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{uploaded: JSON.stringify($input.all().map(i=>({id:i.json.id,name:i.json.name})))}}];"
+      },
+      "id": "da67fdd9-097c-5733-b6f1-584f38fa55bb",
+      "name": "Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "Read PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PDF": {
+      "main": [
+        [
+          {
+            "node": "Four copies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Four copies": {
+      "main": [
+        [
+          {
+            "node": "Upload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload": {
+      "main": [
+        [
+          {
+            "node": "Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

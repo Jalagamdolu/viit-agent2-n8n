@@ -1,0 +1,1369 @@
+{
+  "id": "viitM1lessonplan",
+  "name": "M1 Lesson Plan & Course File",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "VIIT Lesson Plan & Course File (synthetic demo)",
+        "formDescription": "AI drafts, rules check, you edit, HoD approves. Synthetic data only.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Faculty email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Course code",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "SYN-CS301"
+                  },
+                  {
+                    "option": "TST101"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Syllabus PDF (optional; leave empty to use the stored syllabus)",
+              "fieldType": "file",
+              "acceptFileTypes": ".pdf",
+              "multipleFiles": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "af86864e-2052-5fdf-8fc7-b338e17ea016",
+      "name": "Faculty: start lesson plan",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "9b084d97-ca73-5091-b67f-a5b69259ac38"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst keys = Object.keys(item.binary || {});\nlet pdf_b64 = null;\nif (keys.length) {\n  const buf = await this.helpers.getBinaryDataBuffer(0, keys[0]);\n  if (buf.length > 8 * 1024 * 1024) throw new Error('PDF over 8 MB');\n  if (buf.subarray(0, 5).toString() !== '%PDF-') throw new Error('Not a PDF file');\n  pdf_b64 = buf.toString('base64');\n}\nreturn [{ json: { faculty_email: item.json['Faculty email'].trim().toLowerCase(),\n                  course_code: item.json['Course code'], pdf_b64 } }];"
+      },
+      "id": "9e0b202f-4646-50dc-9838-803a4710e87b",
+      "name": "Read upload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "b5dd51fd-82ac-5cee-b89d-763f6439bd48",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values:batchGet?ranges=courses&ranges=syllabus&ranges=course_outcomes&ranges=program_outcomes&ranges=calendar&ranges=lesson_plans",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "4defda8b-c322-5a76-a4df-f1366fce811f",
+      "name": "Load course data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst up = $('Read upload').first().json;\nconst T = tables($json);\nconst code = up.course_code;\nconst course = T.courses.find(c => c.course_code === code);\nif (!course) throw new Error('Unknown course ' + code);\nconst units = {};\nfor (const r of T.syllabus.filter(r => r.course_code === code)) {\n  const u = units[r.unit_no] ||= { unit_no: Number(r.unit_no), unit_title: r.unit_title, co: r.co, topics: [] };\n  u.topics.push({ topic: r.topic, hours: Number(r.hours) });\n}\nconst versions = new Set(T.lesson_plans.filter(r => r.course_code === code).map(r => r.plan_id));\nreturn [{ json: {\n  course, faculty_email: up.faculty_email, need_extract: !!up.pdf_b64,\n  stored_units: Object.values(units).sort((a, b) => a.unit_no - b.unit_no),\n  cos: T.course_outcomes.filter(r => r.course_code === code),\n  pos: T.program_outcomes, calendar: T.calendar, version: versions.size + 1 } }];"
+      },
+      "id": "b19ae1b2-0663-5d23-a518-9a28c065c566",
+      "name": "Prepare data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "178b7fa5-44cc-5966-9b41-33781d961008",
+              "leftValue": "={{ $json.need_extract }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "0ce26462-f2c8-5da3-8a49-5a4343c3af63",
+      "name": "PDF uploaded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst SYSTEM = \"You extract the structure of a university course syllabus from the attached PDF.\\n\\nReturn JSON only, matching the schema. Rules:\\n- One entry per unit, in the order printed. unit_no is the printed unit number.\\n- topics: the topic phrases of that unit, in order, copied as printed (shorten only if over 120 characters).\\n- hours: the contact hours printed for each topic. If only a unit total is printed, split it across\\n  topics as evenly as possible using whole numbers and set hours_estimated to true.\\n- co: the course outcome id (e.g. \\\"CO3\\\") the syllabus maps the unit to; \\\"\\\" if none is printed.\\n- course_outcomes: every CO printed, with its id and statement.\\n- Do not invent units, topics or outcomes that are not in the document.\\n\";\nconst SCHEMA = {\"type\": \"object\", \"required\": [\"units\", \"course_outcomes\"], \"properties\": {\"units\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"unit_no\", \"unit_title\", \"topics\", \"co\"], \"properties\": {\"unit_no\": {\"type\": \"integer\"}, \"unit_title\": {\"type\": \"string\"}, \"co\": {\"type\": \"string\"}, \"topics\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"topic\", \"hours\"], \"properties\": {\"topic\": {\"type\": \"string\"}, \"hours\": {\"type\": \"integer\"}, \"hours_estimated\": {\"type\": \"boolean\"}}}}}}}, \"course_outcomes\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"co_id\", \"statement\"], \"properties\": {\"co_id\": {\"type\": \"string\"}, \"statement\": {\"type\": \"string\"}}}}}};\nconst user = (() => { return 'Extract the syllabus of course ' + $json.course.course_code + ' (' + $json.course.course_name + '). Contact hours in total: ' + $json.course.lecture_hours; })();\nreturn [{ json: {\n  db_id: $('Get config').first().json.db_id, workflow: \"M1\", prompt_name: \"syllabus_extract\",\n  prompt_version: 1, system: SYSTEM, user, schema: SCHEMA, sensitive: false,\n  pdf_b64: $('Read upload').first().json.pdf_b64, ctx: {}, cfg: $('Get config').first().json.cfg\n} }];"
+      },
+      "id": "4b106156-1158-50ca-ba25-e0cf7f9aefb6",
+      "name": "Extraction call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit02llmcall000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "898dca1d-fef6-5e80-9ac2-2cdaa47f5aa3",
+      "name": "LLM: extract syllabus",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\n// Rules (code decides): structure, hours total, CO references.\nconst P = $('Prepare data').first().json;\nconst fromPdf = 'ok' in $json;\nlet units = P.stored_units, cos = P.cos, issues = [];\nif (fromPdf) {\n  if (!$json.ok) issues.push('AI extraction failed (' + $json.error + '). Leave the PDF empty to use the stored syllabus.');\n  else {\n    units = $json.data.units.map(u => ({ ...u, topics: u.topics.map(t => ({ topic: t.topic, hours: Number(t.hours) })) }));\n    if ($json.data.course_outcomes.length) cos = $json.data.course_outcomes;\n  }\n}\nconst coIds = new Set(cos.map(c => c.co_id));\nconst notes = [];\n// Syllabus prints no unit->CO map: default unit N -> CO N only when counts match; shown for confirmation.\nif (units.some(u => !u.co) && units.length === cos.length) {\n  units.forEach((u, i) => { if (!u.co) { u.co = cos[i].co_id; notes.push(`Unit ${u.unit_no} -> ${u.co} assumed by position (not printed in the PDF): confirm or cancel`); } });\n}\nlet total = 0;\nfor (const u of units) {\n  if (!u.topics.length) issues.push(`Unit ${u.unit_no} has no topics`);\n  for (const t of u.topics) {\n    if (!Number.isInteger(t.hours) || t.hours < 1) issues.push(`Unit ${u.unit_no} \"${t.topic}\": hours must be a whole number >= 1`);\n    total += t.hours || 0;\n  }\n  if (!coIds.has(u.co)) issues.push(`Unit ${u.unit_no}: CO \"${u.co}\" is not in the course outcomes`);\n}\nconst want = Number(P.course.lecture_hours);\nif (total !== want) issues.push(`Topic hours add up to ${total}, course has ${want} lecture hours`);\nconst rows = units.map(u => `<tr><td>${u.unit_no}</td><td>${esc(u.unit_title)}</td><td>${esc(u.co)}</td><td>${u.topics.map(t => esc(t.topic) + ' (' + t.hours + 'h)').join('<br>')}</td></tr>`).join('');\nconst html = `<p><b>${esc(P.course.course_code)} ${esc(P.course.course_name)}</b>, source: ${fromPdf ? 'your PDF (AI extracted)' : 'stored syllabus'}, total ${total}h</p>\n<table border=\"1\" cellpadding=\"4\" style=\"border-collapse:collapse;font-size:13px\"><tr><th>Unit</th><th>Title</th><th>CO</th><th>Topics</th></tr>${rows}</table>\n${notes.length ? '<p style=\"color:#a60\">' + notes.map(esc).join('<br>') + '</p>' : ''}\n<p>${issues.length ? '<b style=\"color:#b00\">Rule check failed:</b><br>' + issues.map(esc).join('<br>') : '<b style=\"color:#070\">All syllabus rules pass.</b>'}</p>`;\nreturn [{ json: { units, cos, total, issues, html, ok: issues.length === 0 } }];"
+      },
+      "id": "75c21ba5-5212-5d6f-8123-a65ddedbb021",
+      "name": "Syllabus checks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "html",
+              "elementName": "info",
+              "html": "={{ $json.html }}"
+            },
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Confirm syllabus"
+                  },
+                  {
+                    "option": "Cancel"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "Step 1 of 3: confirm the syllabus",
+          "buttonLabel": "Continue"
+        }
+      },
+      "id": "0a6599ae-2143-5ee0-b01f-447193d8b3cc",
+      "name": "Confirm syllabus",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        2160,
+        0
+      ],
+      "webhookId": "0a6599ae-2143-5ee0-b01f-447193d8b3cc"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f4591d2-1eca-565e-a6e2-79a4c7cb5090",
+              "leftValue": "={{ $json.Decision === 'Confirm syllabus' && $('Syllabus checks').first().json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "4b70cb69-23b7-5703-bee3-3a04658a5fd0",
+      "name": "Confirmed and rules pass?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Stopped",
+        "completionMessage": "Nothing was saved. Fix the syllabus (or leave the PDF empty) and start again.",
+        "options": {}
+      },
+      "id": "80115f2c-64d0-5323-88a1-6a96b0589ca4",
+      "name": "Stopped",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        2640,
+        220
+      ],
+      "webhookId": "80115f2c-64d0-5323-88a1-6a96b0589ca4"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Rules: one 1-hour session per class day, in syllabus order, from the academic calendar.\nconst P = $('Prepare data').first().json;\nconst S = $('Syllabus checks').first().json;\nconst days = String(P.course.class_days).split(',').map(s => s.trim());\nconst slots = P.calendar.filter(r => r.type === 'teaching' && days.includes(r.day)).map(r => r.date);\nconst sessions = []; let n = 0;\nfor (const u of S.units) for (const t of u.topics) for (let h = 1; h <= t.hours; h++) {\n  n++;\n  sessions.push({ session_no: n, date: slots[n - 1] || '', unit_no: u.unit_no, co: u.co,\n                  topic: t.topic + (t.hours > 1 ? ` (part ${h}/${t.hours})` : '') });\n}\nif (n > slots.length) throw new Error(`Need ${n} class slots, calendar has only ${slots.length}`);\nreturn [{ json: { sessions, spare_slots: slots.length - n, slots } }];"
+      },
+      "id": "fcaf5b23-7ac7-551e-98e3-5d3aaeb47b64",
+      "name": "Allocate sessions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst SYSTEM = \"You help a faculty member draft a session-wise lesson plan.\\n\\nEach session below already has a fixed number, unit, topic and course outcome. Do not change them\\nand do not add or drop sessions. For EVERY session number given, write:\\n- learning_outcome: one sentence starting with an action verb (\\\"Students will be able to ...\\\").\\n- teaching_method: exactly one of: Lecture | Lecture + demo | Problem solving | Think-pair-share | Flipped / discussion | Quiz\\n- activity: one concrete in-class activity, max 25 words.\\n- assessment: how learning is checked in that session, max 15 words.\\n\\nReturn JSON only, matching the schema, with one object per session number.\\n\";\nconst SCHEMA = {\"type\": \"object\", \"required\": [\"sessions\"], \"properties\": {\"sessions\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"session_no\", \"learning_outcome\", \"teaching_method\", \"activity\", \"assessment\"], \"properties\": {\"session_no\": {\"type\": \"integer\"}, \"learning_outcome\": {\"type\": \"string\"}, \"teaching_method\": {\"type\": \"string\", \"enum\": [\"Lecture\", \"Lecture + demo\", \"Problem solving\", \"Think-pair-share\", \"Flipped / discussion\", \"Quiz\"]}, \"activity\": {\"type\": \"string\"}, \"assessment\": {\"type\": \"string\"}}}}}};\nconst user = (() => { const P = $('Prepare data').first().json;return 'Course: ' + P.course.course_code + ' ' + P.course.course_name + '\\nSessions:\\n' + $json.sessions.map(s => 'S' + s.session_no + ' | Unit ' + s.unit_no + ' | ' + s.topic + ' | ' + s.co).join('\\n'); })();\nreturn [{ json: {\n  db_id: $('Get config').first().json.db_id, workflow: \"M1\", prompt_name: \"lesson_plan_draft\",\n  prompt_version: 1, system: SYSTEM, user, schema: SCHEMA, sensitive: false,\n  pdf_b64: null, ctx: { sessions: $json.sessions, wanted: $json.sessions.map(s => s.session_no), drafts: {}, round: 0 }, cfg: $('Get config').first().json.cfg\n} }];"
+      },
+      "id": "bc387d1f-b438-5ef0-860b-f4b403e53b34",
+      "name": "Sessions call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit02llmcall000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "ad4d5959-29cd-5354-b128-6bf5d49b20e2",
+      "name": "LLM: draft sessions",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3360,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const METHODS = [\"Lecture\", \"Lecture + demo\", \"Problem solving\", \"Think-pair-share\", \"Flipped / discussion\", \"Quiz\"];\nconst ctx = $json.ctx; const drafts = { ...ctx.drafts };\nconst got = ($json.ok && $json.data && Array.isArray($json.data.sessions)) ? $json.data.sessions : [];\nfor (const g of got) if (ctx.wanted.includes(Number(g.session_no))) drafts[g.session_no] = g;\nconst failing = [], reasons = {};\nfor (const s of ctx.sessions) {\n  const d = drafts[s.session_no]; const p = [];\n  if (!d) p.push('missing');\n  else {\n    if (!METHODS.includes(d.teaching_method)) p.push('teaching_method must be one of: ' + METHODS.join(' | '));\n    for (const f of ['learning_outcome', 'activity', 'assessment']) if (!String(d[f] || '').trim()) p.push(f + ' is empty');\n    if (String(d.activity || '').split(/\\s+/).length > 40) p.push('activity over 40 words');\n  }\n  if (p.length) { failing.push(s.session_no); reasons[s.session_no] = p; }\n}\nconst round = ctx.round + 1;\nreturn [{ json: { ctx: { ...ctx, drafts, round, failing, reasons }, needs_repair: failing.length > 0 && round <= 2 } }];"
+      },
+      "id": "9faadf99-a1e1-52f2-9069-9f3cb814960c",
+      "name": "Merge + check sessions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cfb06429-6646-51a6-84a8-6c20d7ed440a",
+              "leftValue": "={{ $json.needs_repair }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "1045bd45-eccc-5163-b7e3-0599765d1bc4",
+      "name": "Needs repair?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3840,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst SYSTEM = \"You help a faculty member draft a session-wise lesson plan.\\n\\nEach session below already has a fixed number, unit, topic and course outcome. Do not change them\\nand do not add or drop sessions. For EVERY session number given, write:\\n- learning_outcome: one sentence starting with an action verb (\\\"Students will be able to ...\\\").\\n- teaching_method: exactly one of: Lecture | Lecture + demo | Problem solving | Think-pair-share | Flipped / discussion | Quiz\\n- activity: one concrete in-class activity, max 25 words.\\n- assessment: how learning is checked in that session, max 15 words.\\n\\nReturn JSON only, matching the schema, with one object per session number.\\n\";\nconst SCHEMA = {\"type\": \"object\", \"required\": [\"sessions\"], \"properties\": {\"sessions\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"session_no\", \"learning_outcome\", \"teaching_method\", \"activity\", \"assessment\"], \"properties\": {\"session_no\": {\"type\": \"integer\"}, \"learning_outcome\": {\"type\": \"string\"}, \"teaching_method\": {\"type\": \"string\", \"enum\": [\"Lecture\", \"Lecture + demo\", \"Problem solving\", \"Think-pair-share\", \"Flipped / discussion\", \"Quiz\"]}, \"activity\": {\"type\": \"string\"}, \"assessment\": {\"type\": \"string\"}}}}}};\nconst user = (() => { const c = $json.ctx;return 'Redo ONLY these sessions; the previous answer failed the checks given.\\n' + c.sessions.filter(s => c.failing.includes(s.session_no)).map(s => 'S' + s.session_no + ' | Unit ' + s.unit_no + ' | ' + s.topic + ' | ' + s.co + ' | failed: ' + c.reasons[s.session_no].join('; ')).join('\\n'); })();\nreturn [{ json: {\n  db_id: $('Get config').first().json.db_id, workflow: \"M1\", prompt_name: \"lesson_plan_draft\",\n  prompt_version: 1, system: SYSTEM, user, schema: SCHEMA, sensitive: false,\n  pdf_b64: null, ctx: { ...$json.ctx, wanted: $json.ctx.failing }, cfg: $('Get config').first().json.cfg\n} }];"
+      },
+      "id": "abe73ea2-d12c-51b8-ab13-2c151573cea6",
+      "name": "Repair call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4080,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit02llmcall000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "507b127d-d3c6-5f13-9999-8c722ecd58d7",
+      "name": "LLM: repair sessions",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4320,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst SYSTEM = \"You suggest a CO-PO correlation matrix for an engineering course.\\n\\nFor every course outcome (CO) given, give a correlation level for every program outcome (PO) given:\\n3 = strong, 2 = moderate, 1 = slight, 0 = none. Be conservative: most cells should be 0 or 1;\\nuse 3 only when the CO directly develops that PO. Give a one-sentence justification per CO.\\n\\nReturn JSON only, matching the schema. Use the CO and PO ids exactly as given. Faculty will confirm or\\nchange your suggestion; averages are computed by code, not by you.\\n\";\nconst SCHEMA = {\"type\": \"object\", \"required\": [\"rows\"], \"properties\": {\"rows\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"co_id\", \"PO1\", \"PO2\", \"PO3\", \"PO4\", \"PO5\", \"PO6\", \"PO7\", \"PO8\", \"PO9\", \"PO10\", \"PO11\", \"PO12\", \"justification\"], \"properties\": {\"co_id\": {\"type\": \"string\"}, \"justification\": {\"type\": \"string\"}, \"PO1\": {\"type\": \"integer\", \"minimum\": 0, \"maximum\": 3}, \"PO2\": {\"type\": \"integer\", \"minimum\": 0, \"maximum\": 3}, \"PO3\": {\"type\": \"integer\", \"minimum\": 0, \"maximum\": 3}, \"PO4\": {\"type\": \"integer\", \"minimum\": 0, \"maximum\": 3}, \"PO5\": {\"type\": \"integer\", \"minimum\": 0, \"maximum\": 3}, \"PO6\": {\"type\": \"integer\", \"minimum\": 0, \"maximum\": 3}, \"PO7\": {\"type\": \"integer\", \"minimum\": 0, \"maximum\": 3}, \"PO8\": {\"type\": \"integer\", \"minimum\": 0, \"maximum\": 3}, \"PO9\": {\"type\": \"integer\", \"minimum\": 0, \"maximum\": 3}, \"PO10\": {\"type\": \"integer\", \"minimum\": 0, \"maximum\": 3}, \"PO11\": {\"type\": \"integer\", \"minimum\": 0, \"maximum\": 3}, \"PO12\": {\"type\": \"integer\", \"minimum\": 0, \"maximum\": 3}}}}}};\nconst user = (() => { const P = $('Prepare data').first().json; const S = $('Syllabus checks').first().json;return 'Course outcomes:\\n' + S.cos.map(c => c.co_id + ': ' + c.statement).join('\\n') + '\\n\\nProgram outcomes:\\n' + P.pos.map(p => p.po_id + ': ' + p.statement).join('\\n'); })();\nreturn [{ json: {\n  db_id: $('Get config').first().json.db_id, workflow: \"M1\", prompt_name: \"co_po_suggest\",\n  prompt_version: 1, system: SYSTEM, user, schema: SCHEMA, sensitive: false,\n  pdf_b64: null, ctx: $json.ctx, cfg: $('Get config').first().json.cfg\n} }];"
+      },
+      "id": "c523f667-45a7-5962-9d97-c786769c348e",
+      "name": "CO-PO call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4560,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit02llmcall000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "049ef50c-548d-58a9-aaf2-b9e3a97afb9e",
+      "name": "LLM: suggest CO-PO",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4800,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\n// Code decides: CO-PO validity + averages; build the DRAFT rows.\nconst POS = [\"PO1\", \"PO2\", \"PO3\", \"PO4\", \"PO5\", \"PO6\", \"PO7\", \"PO8\", \"PO9\", \"PO10\", \"PO11\", \"PO12\"];\nconst P = $('Prepare data').first().json; const S = $('Syllabus checks').first().json;\nconst ctx = $json.ctx; const issues = [];\nconst plan_id = `${P.course.course_code}-LP-v${P.version}`;\nconst ai = ($json.ok && $json.data) ? $json.data.rows : [];\nif (!$json.ok) issues.push('CO-PO suggestion failed; fill the co_po rows yourself');\nconst copo = S.cos.map(c => {\n  const r = ai.find(x => x.co_id === c.co_id) || {};\n  return [plan_id, c.co_id, ...POS.map(p => {\n    const v = r[p]; if (Number.isInteger(v) && v >= 0 && v <= 3) return v;\n    issues.push(`${c.co_id}/${p}: no valid level`); return '';\n  }), r.justification || ''];\n});\nfor (const n of ctx.failing) issues.push(`Session ${n}: ${ctx.reasons[n].join('; ')}`);\nconst sessions = ctx.sessions.map(s => { const d = ctx.drafts[s.session_no] || {};\n  return [plan_id, s.session_no, s.date, s.unit_no, s.topic, s.co,\n          d.learning_outcome || '', d.teaching_method || '', d.activity || '', d.assessment || '']; });\nconst now = new Date().toISOString();\nreturn [{ json: { plan_id, issues, sessions, copo,\n  plan_row: [plan_id, P.course.course_code, P.version, 'DRAFT', P.faculty_email, now, '', '', issues.length + ' open issues'],\n  sheet_url: 'https://docs.google.com/spreadsheets/d/' + $('Get config').first().json.db_id + '/edit' } }];"
+      },
+      "id": "55480f55-5f4b-5970-9fc9-a1f280371052",
+      "name": "Draft rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5040,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/lesson_plan_sessions!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: $('Draft rows').first().json.sessions }) }}"
+      },
+      "id": "3ee344f1-025b-550b-b694-67a596d89723",
+      "name": "Save sessions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5280,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/co_po!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: $('Draft rows').first().json.copo }) }}"
+      },
+      "id": "a43aef3d-33eb-52e1-9371-c9a28ae2737e",
+      "name": "Save CO-PO",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5520,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/lesson_plans!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [$('Draft rows').first().json.plan_row] }) }}"
+      },
+      "id": "911bbc34-0448-5381-95bd-be209ff11f10",
+      "name": "Save plan (DRAFT)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5760,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "html",
+              "elementName": "info",
+              "html": "={{ (() => { const d = $('Draft rows').first().json; return '<p>Draft <b>' + d.plan_id + '</b> is saved (status DRAFT).</p><p>Open the <a target=\"_blank\" href=\"' + d.sheet_url + '\">database sheet</a>. In tab <b>lesson_plan_sessions</b> edit rows with plan_id ' + d.plan_id + ' (learning outcome, method, activity, assessment). In tab <b>co_po</b> adjust levels 0-3. Dates and topics come from the calendar and syllabus: change them only if you must; the rules re-check everything.</p>' + (d.issues.length ? '<p style=\"color:#b00\"><b>Open issues:</b><br>' + d.issues.join('<br>') + '</p>' : '<p style=\"color:#070\">AI draft passed all checks.</p>') })() }}"
+            },
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Submit to HoD"
+                  },
+                  {
+                    "option": "Cancel draft"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "Step 2 of 3: review and edit the draft",
+          "buttonLabel": "Continue"
+        }
+      },
+      "id": "7b8e7495-e937-5dc1-a3c5-311f2ee7f0af",
+      "name": "Review and edit draft",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        6000,
+        0
+      ],
+      "webhookId": "7b8e7495-e937-5dc1-a3c5-311f2ee7f0af"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0011143a-ba87-5b2a-9352-f342ca2044e5",
+              "leftValue": "={{ $json.Decision === 'Submit to HoD' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "2dbbe50d-b87b-5eab-9503-4d0aef385c15",
+      "name": "Submit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Draft kept",
+        "completionMessage": "The draft stays in the sheet as DRAFT. Nothing was sent.",
+        "options": {}
+      },
+      "id": "8fefe476-10a5-574a-a8c0-cd9b6e4cf286",
+      "name": "Draft kept",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        6480,
+        220
+      ],
+      "webhookId": "8fefe476-10a5-574a-a8c0-cd9b6e4cf286"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values:batchGet?ranges=lesson_plan_sessions&ranges=co_po",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "0d6f2bd4-4748-562c-978c-2e7cefdaddb3",
+      "name": "Re-read draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6720,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst METHODS = [\"Lecture\", \"Lecture + demo\", \"Problem solving\", \"Think-pair-share\", \"Flipped / discussion\", \"Quiz\"]; const POS = [\"PO1\", \"PO2\", \"PO3\", \"PO4\", \"PO5\", \"PO6\", \"PO7\", \"PO8\", \"PO9\", \"PO10\", \"PO11\", \"PO12\"];\nconst P = $('Prepare data').first().json; const S = $('Syllabus checks').first().json;\nconst A = $('Allocate sessions').first().json; const cfg = $('Get config').first().json.cfg;\nconst plan_id = $('Draft rows').first().json.plan_id;\nconst T = tables($json); const issues = [];\nconst ses = T.lesson_plan_sessions.filter(r => r.plan_id === plan_id).sort((a, b) => a.session_no - b.session_no);\nif (ses.length !== S.total) issues.push(`Expected ${S.total} sessions, found ${ses.length}`);\nconst slots = new Set(A.slots); const seen = new Set();\nses.forEach((r, i) => {\n  if (Number(r.session_no) !== i + 1) issues.push(`Session numbers must run 1..${S.total} (row ${i + 1} has ${r.session_no})`);\n  if (!slots.has(r.date)) issues.push(`S${r.session_no}: ${r.date} is not a class day for this course`);\n  if (seen.has(r.date)) issues.push(`S${r.session_no}: date ${r.date} used twice`); seen.add(r.date);\n  if (!METHODS.includes(r.teaching_method)) issues.push(`S${r.session_no}: method must be one of ${METHODS.join(' | ')}`);\n  for (const f of ['learning_outcome', 'activity', 'assessment']) if (!String(r[f]).trim()) issues.push(`S${r.session_no}: ${f} empty`);\n});\n// every syllabus topic gets exactly its hours\nfor (const u of S.units) for (const t of u.topics) {\n  const n = ses.filter(r => String(r.topic).replace(/ \\(part \\d+\\/\\d+\\)$/, '') === t.topic).length;\n  if (n !== t.hours) issues.push(`Topic \"${t.topic}\" has ${n} sessions, syllabus says ${t.hours}`);\n}\nconst cp = T.co_po.filter(r => r.plan_id === plan_id);\nfor (const c of S.cos) {\n  const r = cp.find(x => x.co_id === c.co_id);\n  if (!r) { issues.push(`CO-PO row missing for ${c.co_id}`); continue; }\n  for (const p of POS) if (!['0','1','2','3'].includes(String(r[p]).trim())) issues.push(`CO-PO ${c.co_id}/${p} must be 0-3`);\n}\nconst avg = Object.fromEntries(POS.map(p => {\n  const v = cp.map(r => Number(r[p])).filter(x => x > 0);\n  return [p, v.length ? Math.round(100 * v.reduce((a, b) => a + b, 0) / v.length) / 100 : '-'];\n}));   // TODO(VIIT): confirm the averaging rule (mean of non-zero levels used here)\nconst self = P.faculty_email === String(cfg.hod_email).toLowerCase();\nif (self && cfg.demo_allow_self_approval !== 'TRUE') issues.push('Faculty email equals the HoD email: no self-approval');\nconst html = issues.length ? '<p style=\"color:#b00\"><b>Rule check failed:</b><br>' + issues.slice(0, 40).map(esc).join('<br>') + (issues.length > 40 ? '<br>...' : '') + '</p>' : '';\nreturn [{ json: { ok: issues.length === 0, issues, html, ses, cp, avg, plan_id } }];"
+      },
+      "id": "b8c0f1e5-c687-594e-bc88-9ee8acbca61d",
+      "name": "Re-check rules",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bc1ca557-fbe7-5661-ae4d-5633a0d14256",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "3884fbd6-0a54-519e-abd5-f6aadd68b7cf",
+      "name": "Rules pass?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "html",
+              "elementName": "info",
+              "html": "={{ $json.html }}"
+            },
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "I fixed them: re-check"
+                  },
+                  {
+                    "option": "Cancel"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "Rules failed: fix the sheet and re-check",
+          "buttonLabel": "Continue"
+        }
+      },
+      "id": "f1aaf4eb-3ebf-53cd-8c85-84b9435c2ebf",
+      "name": "Fix issues",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        7440,
+        220
+      ],
+      "webhookId": "f1aaf4eb-3ebf-53cd-8c85-84b9435c2ebf"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "396e1a80-d456-55d2-b6f3-558c3bf1329c",
+              "leftValue": "={{ $json.Decision === 'I fixed them: re-check' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "e43a6f06-312d-51db-a953-a2c3a691d929",
+      "name": "Re-check?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7680,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\n// Template v1 (layout = code, AI only filled cells). TODO(VIIT): real course-file template.\nconst POS = [\"PO1\", \"PO2\", \"PO3\", \"PO4\", \"PO5\", \"PO6\", \"PO7\", \"PO8\", \"PO9\", \"PO10\", \"PO11\", \"PO12\"];\nconst P = $('Prepare data').first().json; const S = $('Syllabus checks').first().json;\nconst R = $json; const cfg = $('Get config').first().json.cfg; const c = P.course;\nconst th = 'style=\"border:1px solid #444;padding:4px;background:#eee\"', td = 'style=\"border:1px solid #444;padding:4px\"';\nconst tbl = (head, rows) => `<table style=\"border-collapse:collapse;width:100%\"><tr>${head.map(h => `<th ${th}>${esc(h)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(x => `<td ${td}>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;\nconst html = `<html><body style=\"font-family:Arial;font-size:10pt\">\n<h2 style=\"text-align:center\">${esc(cfg.institution)}</h2>\n<h3 style=\"text-align:center\">Course File and Lesson Plan</h3>\n${tbl(['Course', 'Department', 'Semester / Section', 'Academic year', 'Faculty', 'Plan id'],\n     [[c.course_code + ' ' + c.course_name, c.department, c.semester + ' / ' + c.section, cfg.academic_year, c.faculty_name + ' (' + P.faculty_email + ')', R.plan_id]])}\n<h3>1. Course outcomes</h3>${tbl(['CO', 'Statement'], S.cos.map(x => [x.co_id, x.statement]))}\n<h3>2. Syllabus</h3>${tbl(['Unit', 'Title', 'CO', 'Topics (hours)'], S.units.map(u => [u.unit_no, u.unit_title, u.co, u.topics.map(t => t.topic + ' (' + t.hours + ')').join('; ')]))}\n<h3>3. CO-PO mapping (3 strong, 2 moderate, 1 slight)</h3>\n${tbl(['CO', ...POS], [...R.cp.map(r => [r.co_id, ...POS.map(p => r[p])]), ['Average', ...POS.map(p => R.avg[p])]])}\n<h3>4. Session-wise lesson plan</h3>\n${tbl(['S.No', 'Date', 'Unit', 'Topic', 'CO', 'Learning outcome', 'Method', 'Activity', 'Assessment'],\n     R.ses.map(r => [r.session_no, r.date, r.unit_no, r.topic, r.co, r.learning_outcome, r.teaching_method, r.activity, r.assessment]))}\n<p>Prepared by: ${esc(c.faculty_name)} &nbsp;&nbsp; Approved by HoD: pending &nbsp;&nbsp; Template v1</p>\n</body></html>`;\nconst meta = { name: R.plan_id + ' Course File (DRAFT)', mimeType: 'application/vnd.google-apps.document', parents: [cfg.folder_drafts] };\nconst B = 'viit_boundary_7f3a';\nconst multipart = `--${B}\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n${JSON.stringify(meta)}\\r\\n--${B}\\r\\nContent-Type: text/html; charset=UTF-8\\r\\n\\r\\n${html}\\r\\n--${B}--`;\nreturn [{ json: { multipart } }];"
+      },
+      "id": "83aa6b85-5dc7-52d9-aae7-540077d32f55",
+      "name": "Render course file",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "multipart/related; boundary=viit_boundary_7f3a",
+        "body": "={{ $json.multipart }}"
+      },
+      "id": "de185eba-2da3-522e-9b3c-1e7f861cdea6",
+      "name": "Create Google Doc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        8160,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/lesson_plans!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Re-check rules').first().json.plan_id, $('Prepare data').first().json.course.course_code, $('Prepare data').first().json.version, 'SUBMITTED', $('Prepare data').first().json.faculty_email, new Date().toISOString(), $('Create Google Doc').first().json.webViewLink, '', 'rules passed' ]] }) }}"
+      },
+      "id": "0921a19c-add7-5e92-9771-8d56ae1c82e5",
+      "name": "Save plan (SUBMITTED)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        8400,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Submitted to HoD",
+        "completionMessage": "={{ 'Rules passed. ' + $('Re-check rules').first().json.plan_id + ' was sent to the HoD for approval. Draft: ' + $('Create Google Doc').first().json.webViewLink }}",
+        "options": {}
+      },
+      "id": "bc94d90c-6c15-5be0-a8b2-be45af1e97d7",
+      "name": "Submitted",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        8640,
+        -220
+      ],
+      "webhookId": "bc94d90c-6c15-5be0-a8b2-be45af1e97d7"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { p: { \"Approval label\": { label: String((P => 'Lesson plan — ' + P.course.course_code + ' — ' + $('Re-check rules').first().json.plan_id + ' (v' + P.version + ') — ' + P.faculty_email)($('Prepare data').first().json)) }, \"Get config\": (o => ({cfg: o.cfg, db_id: o.db_id}))($('Get config').first().json), \"Re-check rules\": (o => ({plan_id: o.plan_id}))($('Re-check rules').first().json), \"Prepare data\": (o => ({course: o.course, faculty_email: o.faculty_email, version: o.version}))($('Prepare data').first().json), \"Create Google Doc\": (o => ({id: o.id, webViewLink: o.webViewLink}))($('Create Google Doc').first().json) } } }];"
+      },
+      "id": "4d47a8f4-feed-59a3-99a9-0376d6028993",
+      "name": "HoD payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        11040,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "m1approval000000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "b121755f-689a-5f31-8a7c-e822d574bcce",
+      "name": "Send to HoD (async)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        11280,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Faculty: start lesson plan": {
+      "main": [
+        [
+          {
+            "node": "Read upload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read upload": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Load course data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load course data": {
+      "main": [
+        [
+          {
+            "node": "Prepare data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare data": {
+      "main": [
+        [
+          {
+            "node": "PDF uploaded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF uploaded?": {
+      "main": [
+        [
+          {
+            "node": "Extraction call",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Syllabus checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraction call": {
+      "main": [
+        [
+          {
+            "node": "LLM: extract syllabus",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: extract syllabus": {
+      "main": [
+        [
+          {
+            "node": "Syllabus checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Syllabus checks": {
+      "main": [
+        [
+          {
+            "node": "Confirm syllabus",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm syllabus": {
+      "main": [
+        [
+          {
+            "node": "Confirmed and rules pass?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmed and rules pass?": {
+      "main": [
+        [
+          {
+            "node": "Allocate sessions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stopped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Allocate sessions": {
+      "main": [
+        [
+          {
+            "node": "Sessions call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sessions call": {
+      "main": [
+        [
+          {
+            "node": "LLM: draft sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: draft sessions": {
+      "main": [
+        [
+          {
+            "node": "Merge + check sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge + check sessions": {
+      "main": [
+        [
+          {
+            "node": "Needs repair?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs repair?": {
+      "main": [
+        [
+          {
+            "node": "Repair call",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CO-PO call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Repair call": {
+      "main": [
+        [
+          {
+            "node": "LLM: repair sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: repair sessions": {
+      "main": [
+        [
+          {
+            "node": "Merge + check sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CO-PO call": {
+      "main": [
+        [
+          {
+            "node": "LLM: suggest CO-PO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: suggest CO-PO": {
+      "main": [
+        [
+          {
+            "node": "Draft rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft rows": {
+      "main": [
+        [
+          {
+            "node": "Save sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save sessions": {
+      "main": [
+        [
+          {
+            "node": "Save CO-PO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save CO-PO": {
+      "main": [
+        [
+          {
+            "node": "Save plan (DRAFT)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save plan (DRAFT)": {
+      "main": [
+        [
+          {
+            "node": "Review and edit draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review and edit draft": {
+      "main": [
+        [
+          {
+            "node": "Submit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit?": {
+      "main": [
+        [
+          {
+            "node": "Re-read draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Draft kept",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read draft": {
+      "main": [
+        [
+          {
+            "node": "Re-check rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-check rules": {
+      "main": [
+        [
+          {
+            "node": "Rules pass?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rules pass?": {
+      "main": [
+        [
+          {
+            "node": "Render course file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fix issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fix issues": {
+      "main": [
+        [
+          {
+            "node": "Re-check?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-check?": {
+      "main": [
+        [
+          {
+            "node": "Re-read draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Draft kept",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render course file": {
+      "main": [
+        [
+          {
+            "node": "Create Google Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Google Doc": {
+      "main": [
+        [
+          {
+            "node": "Save plan (SUBMITTED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save plan (SUBMITTED)": {
+      "main": [
+        [
+          {
+            "node": "HoD payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HoD payload": {
+      "main": [
+        [
+          {
+            "node": "Send to HoD (async)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to HoD (async)": {
+      "main": [
+        [
+          {
+            "node": "Submitted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

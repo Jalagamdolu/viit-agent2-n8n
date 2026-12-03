@@ -1,0 +1,141 @@
+{
+  "id": "viit90mailsubj00",
+  "name": "90 Util: subjects of latest HoD mails (test only, read-only)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "82046b21-ee70-578c-9cee-c19a49365137",
+      "name": "Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=3&q={{ encodeURIComponent('subject:\"Approval needed\" newer_than:1d') }}",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "gmailOAuth2"
+      },
+      "id": "0714d872-363c-5679-98a1-7d3903ef9b2b",
+      "name": "List",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "viitCredGmail001",
+          "name": "VIIT Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return ($json.messages||[]).map(m=>({json:{id:m.id}}));"
+      },
+      "id": "e6acfd89-8c26-50e2-9a38-d2138a08880d",
+      "name": "Ids",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://gmail.googleapis.com/gmail/v1/users/me/messages/{{ $json.id }}?format=metadata&metadataHeaders=Subject&metadataHeaders=Date",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "gmailOAuth2"
+      },
+      "id": "2d3845eb-7345-557c-b754-19006a64e174",
+      "name": "Get",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "viitCredGmail001",
+          "name": "VIIT Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{subjects: JSON.stringify($input.all().map(i=>i.json.payload.headers.map(h=>h.value).join(' | ')))}}];"
+      },
+      "id": "4d000d28-ff0a-5b34-a07b-3cbb5da3592b",
+      "name": "Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List": {
+      "main": [
+        [
+          {
+            "node": "Ids",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ids": {
+      "main": [
+        [
+          {
+            "node": "Get",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get": {
+      "main": [
+        [
+          {
+            "node": "Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

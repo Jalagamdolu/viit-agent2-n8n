@@ -1,0 +1,347 @@
+{
+  "id": "viitM2qpaper0000",
+  "name": "M2 Question Paper (RESTRICTED)",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "VIIT Question Paper Generator (synthetic demo, RESTRICTED)",
+        "formDescription": "Blueprint-driven. AI fills slots, code validates, HoD approves. The paper is stored only in the restricted Drive folder.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Faculty email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Course code",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "SYN-CS301"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Exam",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "End semester (synthetic)"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "45cdeaf1-a0c9-551c-b463-b6aefeff227e",
+      "name": "Faculty: new question paper",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "05c459ac-5921-5ac3-b9be-4afc05590082"
+    },
+    {
+      "parameters": {
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "html",
+              "elementName": "info",
+              "html": "={{ $('Render paper').first().json.summary + '<p>Open the draft (restricted folder): <a target=\"_blank\" href=\"' + $('Save to RESTRICTED folder').first().json.webViewLink + '\">' + $('Build slots').first().json.paper_id + '</a></p>' + ($('Render paper').first().json.ok ? '<p>Submit sends the HoD a mail with the paper id and folder link only. Cancel keeps it as DRAFT; nothing is sent.</p>' : '<p>The paper cannot go to the HoD until all rules pass. Start a new paper.</p>') }}"
+            },
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Submit to HoD"
+                  },
+                  {
+                    "option": "Cancel"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "Review the draft paper",
+          "buttonLabel": "Continue"
+        }
+      },
+      "id": "f86b8f71-7ec4-55b6-a1e3-49a96ad37e52",
+      "name": "Review paper",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        3360,
+        0
+      ],
+      "webhookId": "f86b8f71-7ec4-55b6-a1e3-49a96ad37e52"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4a7c9371-c748-59db-a2a7-c126c8f995dc",
+              "leftValue": "={{ $json.Decision === 'Submit to HoD' && $('Render paper').first().json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "751d212d-b90c-5b8c-b5f0-5416a6955626",
+      "name": "Submit and rules pass?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viitM2generate00",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "627f8a29-c4c0-54ad-b06e-1bd8a0699b9b",
+      "name": "Generate paper (no history)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        6000,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('Generate paper (no history)').first().json[\"Get config\"] }];"
+      },
+      "id": "fd861b86-c6c3-5a7b-b7e9-6a1b3912ebff",
+      "name": "Get config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('Generate paper (no history)').first().json[\"Build slots\"] }];"
+      },
+      "id": "1aba68a1-de6e-5b97-83aa-b245276379ef",
+      "name": "Build slots",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('Generate paper (no history)').first().json[\"Render paper\"] }];"
+      },
+      "id": "a8d80ca4-6d50-5409-9ac7-cf68ad263059",
+      "name": "Render paper",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('Generate paper (no history)').first().json[\"Save to RESTRICTED folder\"] }];"
+      },
+      "id": "9f8c2a7e-19c9-5f5b-9363-36bba7e6be03",
+      "name": "Save to RESTRICTED folder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { p: { \"Approval label\": { label: String((B => 'Question paper — ' + B.course.course_code + ' — ' + B.paper_id + ' — ' + B.faculty_email)($('Build slots').first().json)) }, \"Get config\": (o => ({cfg: o.cfg, db_id: o.db_id}))($('Get config').first().json), \"Build slots\": (o => ({course: o.course, exam: o.exam, faculty_email: o.faculty_email, paper_id: o.paper_id, slots: o.slots}))($('Build slots').first().json), \"Render paper\": (o => ({rounds: o.rounds, total: o.total}))($('Render paper').first().json), \"Save to RESTRICTED folder\": (o => ({id: o.id, webViewLink: o.webViewLink}))($('Save to RESTRICTED folder').first().json) } } }];"
+      },
+      "id": "1901c401-0ddf-5623-93e4-748ff866e6ae",
+      "name": "HoD payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "m2approval000000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "829dfcee-26f9-5820-8a20-6f079c26194e",
+      "name": "Send to HoD (async)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        7440,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Faculty: new question paper": {
+      "main": [
+        [
+          {
+            "node": "Generate paper (no history)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review paper": {
+      "main": [
+        [
+          {
+            "node": "Submit and rules pass?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit and rules pass?": {
+      "main": [
+        [
+          {
+            "node": "HoD payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate paper (no history)": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Build slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build slots": {
+      "main": [
+        [
+          {
+            "node": "Render paper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render paper": {
+      "main": [
+        [
+          {
+            "node": "Save to RESTRICTED folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to RESTRICTED folder": {
+      "main": [
+        [
+          {
+            "node": "Review paper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HoD payload": {
+      "main": [
+        [
+          {
+            "node": "Send to HoD (async)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

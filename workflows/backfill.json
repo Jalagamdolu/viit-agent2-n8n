@@ -1,0 +1,148 @@
+{
+  "id": "viit94backfill00",
+  "name": "94 Util: add HoD comment to Doc for TST101-LP-v3 (test only)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "677258a7-97a5-5ea4-9dd8-5b6277439ffa",
+      "name": "Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "c48d307f-6abe-59d9-b24c-99062f18f1bc",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values:batchGet?ranges=approvals&ranges=lesson_plans",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "4a77aa25-d842-536c-8488-c1d30aa825ef",
+      "name": "Read audit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const ITEM = \"TST101-LP-v3\";\nconst tab = n => { const vr = $json.valueRanges.find(v => v.range.startsWith(n)); const [h, ...r] = vr.values; return r.map(x => Object.fromEntries(h.map((k, i) => [k, x[i] ?? '']))); };\nconst a = tab('approvals').filter(r => r.item_id === ITEM && r.decision === 'CHANGES_REQUESTED').pop();\nif (!a) throw new Error('No CHANGES_REQUESTED row for ' + ITEM);\nconst lp = tab('lesson_plans').filter(r => r.plan_id === ITEM && r.doc_url).pop();\nconst doc_id = (lp.doc_url.match(/\\/d\\/([^/]+)/) || [])[1];\nreturn [{ json: { doc_id, decision: a.decision, comment: a.note, ts: a.ts, reviewer: 'HoD (' + a.approver + ')' } }];"
+      },
+      "id": "f7d90fba-5e5f-575e-85ae-e85b04be9a6f",
+      "name": "Find decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit03doccomment",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "87ed450d-1241-5009-9a8f-4f83b0732e76",
+      "name": "Add HoD comment to Doc",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Read audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read audit": {
+      "main": [
+        [
+          {
+            "node": "Find decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find decision": {
+      "main": [
+        [
+          {
+            "node": "Add HoD comment to Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

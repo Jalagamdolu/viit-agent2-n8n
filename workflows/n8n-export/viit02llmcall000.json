@@ -1,0 +1,352 @@
+{
+  "updatedAt": "2026-12-01T11:18:45.821Z",
+  "createdAt": "2026-12-01T11:18:45.821Z",
+  "id": "viit02llmcall000",
+  "name": "02 LLM call (sub-workflow)",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "514f9730-d3e1-5a65-af76-f8eb4bfed3ac",
+      "name": "Called by a module",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $input.first().json;\nconst parts = [];\nif (p.pdf_b64) parts.push({ inline_data: { mime_type: 'application/pdf', data: p.pdf_b64 } });\nparts.push({ text: p.user });\nconst gemini = {\n  systemInstruction: { parts: [{ text: p.system }] },\n  contents: [{ role: 'user', parts }],\n  generationConfig: { responseMimeType: 'application/json', responseJsonSchema: p.schema, temperature: 0.4 }\n};\nconst groq = {\n  model: p.cfg.groq_model || 'openai/gpt-oss-120b',\n  messages: [\n    { role: 'system', content: p.system + '\\n\\nReturn ONLY a JSON object valid against this JSON Schema:\\n' + JSON.stringify(p.schema) },\n    { role: 'user', content: p.user } ],\n  response_format: { type: 'json_object' }, temperature: 0.4\n};\nreturn [{ json: { ...p, gemini, groq,\n  m1: p.cfg.gemini_model_primary || 'gemini-3.5-flash-lite',\n  m2: p.cfg.gemini_model_secondary || 'gemini-3.1-flash-lite',\n  groq_ok: !p.pdf_b64 } }];"
+      },
+      "id": "d372d734-4c16-5dd5-80a7-fe9020122b75",
+      "name": "Prep",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $('Prep').first().json.m1 }}:generateContent",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Prep').first().json.gemini) }}"
+      },
+      "id": "626a234b-e03c-51b3-81dc-5c76b78dac9c",
+      "name": "Gemini primary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "viitCredGemini01",
+          "name": "VIIT Gemini"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $('Prep').first().json.m2 }}:generateContent",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Prep').first().json.gemini) }}"
+      },
+      "id": "a1a74ad9-ed15-59e0-9b44-a5e1badcda83",
+      "name": "Gemini secondary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "viitCredGemini01",
+          "name": "VIIT Gemini"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2bfcebd5-e692-5a6d-88c2-fca2347a7404",
+              "leftValue": "={{ $('Prep').first().json.groq_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "d65c58f3-6280-5e00-bace-5dbd7f3aa1fe",
+      "name": "Groq allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "groqApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Prep').first().json.groq) }}"
+      },
+      "id": "31331532-54e5-5270-9cfc-d0c70cdd11f9",
+      "name": "Groq fallback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "viitCredGroq0001",
+          "name": "VIIT Groq"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $('Prep').first().json;\nconst r = $input.first().json;\nlet text = null, provider = null, model = null, inTok = 0, outTok = 0, err = null;\nif (r.candidates) {\n  provider = 'gemini'; model = r.modelVersion || p.m1;\n  text = ((r.candidates[0].content || {}).parts || []).map(x => x.text || '').join('');\n  inTok = (r.usageMetadata || {}).promptTokenCount || 0;\n  outTok = (r.usageMetadata || {}).candidatesTokenCount || 0;\n} else if (r.choices) {\n  provider = 'groq'; model = r.model;\n  text = r.choices[0].message.content;\n  inTok = (r.usage || {}).prompt_tokens || 0; outTok = (r.usage || {}).completion_tokens || 0;\n} else {\n  err = 'all providers failed: ' + JSON.stringify(r.error || r).slice(0, 200);\n}\nlet data = null, valid = false;\nif (text) {\n  try { data = JSON.parse(text.trim().replace(/^```(json)?\\s*/, '').replace(/```$/, '')); valid = true; }\n  catch (e) { err = 'invalid JSON'; }\n}\nif (valid) for (const k of (p.schema.required || [])) if (!(k in data)) { valid = false; err = 'missing key ' + k; }\nif (p.sensitive && err) err = err.split(':')[0];   // exam data: never keep provider text\nreturn [{ json: { ok: valid, data: valid ? data : null, provider, model, in_tok: inTok, out_tok: outTok,\n  error: valid ? null : err, ctx: p.ctx, db_id: p.db_id,\n  log: [new Date().toISOString(), p.workflow, p.prompt_name, p.prompt_version, provider || '', model || '',\n        inTok, outTok, valid ? 'TRUE' : 'FALSE', valid ? '' : String(err)] } }];"
+      },
+      "id": "e5e9980a-7a93-5e90-8458-da349c191a68",
+      "name": "Normalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.db_id }}/values/llm_calls!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [$json.log] }) }}"
+      },
+      "id": "bd753dbb-e4b1-5e04-be5a-6b1994c7799b",
+      "name": "Log to llm_calls",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('Normalize').first().json; delete r.log; return [{ json: r }];"
+      },
+      "id": "19ee485c-7608-5ff0-9a45-74d7d4d8c246",
+      "name": "Return",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Called by a module": {
+      "main": [
+        [
+          {
+            "node": "Prep",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep": {
+      "main": [
+        [
+          {
+            "node": "Gemini primary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini primary": {
+      "main": [
+        [
+          {
+            "node": "Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini secondary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize": {
+      "main": [
+        [
+          {
+            "node": "Log to llm_calls",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to llm_calls": {
+      "main": [
+        [
+          {
+            "node": "Return",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini secondary": {
+      "main": [
+        [
+          {
+            "node": "Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Groq allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq allowed?": {
+      "main": [
+        [
+          {
+            "node": "Groq fallback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq fallback": {
+      "main": [
+        [
+          {
+            "node": "Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "8ba70c04-cac0-47b7-8a6d-353c9744c928",
+  "activeVersionId": "8ba70c04-cac0-47b7-8a6d-353c9744c928",
+  "versionCounter": 1,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

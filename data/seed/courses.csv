@@ -1,0 +1,3 @@
+course_code,course_name,department,semester,section,faculty_name,faculty_email,lecture_hours,credits,class_days
+SYN-CS301,Data Structures (synthetic),CSE,III,A,Synthetic Faculty,faculty@example.edu,45,3,"Mon,Tue,Wed,Fri"
+TST101,Data Structures (Synthetic),CSE,III,B,Synthetic Faculty,faculty@example.edu,45,3,"Mon,Tue,Thu,Fri"

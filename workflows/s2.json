@@ -1,0 +1,2653 @@
+{
+  "id": "viitS2lessonpln0",
+  "name": "S2 Lesson Plan Generation (Workflow 2)",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Lesson plan from a verified syllabus (S2)",
+        "formDescription": "Only syllabus extractions you VERIFIED can be used. If your syllabus does not print the unit-to-CO mapping, enter it (e.g. 1:CO1, 2:CO2).",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Faculty email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Extraction id",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Unit to CO mapping (only if not printed)",
+              "fieldType": "text"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c4fcb83f-3f33-5c1b-9075-290e88ffc79d",
+      "name": "Faculty: start from verified syllabus",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        -160
+      ],
+      "webhookId": "e26ef01a-109c-564e-b791-072e3ffd238a"
+    },
+    {
+      "parameters": {},
+      "id": "e8e7825f-64bf-5a4f-be78-fba1d25de919",
+      "name": "Test run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e2a774c6-711f-54d6-97c6-dd153a98ca9d",
+              "name": "Faculty email",
+              "type": "string",
+              "value": "faculty@example.edu"
+            },
+            {
+              "id": "48cd2d34-d003-5c16-a395-fa0e786e0095",
+              "name": "Extraction id",
+              "type": "string",
+              "value": "SET_BY_TEST"
+            },
+            {
+              "id": "7505104f-3e1b-51dd-87c1-bdaa71682ee3",
+              "name": "Unit to CO mapping (only if not printed)",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9f95ad6f-338e-532a-9b2b-f43ec02788c4",
+      "name": "Test input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e2ba0712-8cf5-50d6-a355-610b1d33c92f",
+              "name": "faculty_email",
+              "type": "string",
+              "value": "={{ String($json['Faculty email'] || '').trim().toLowerCase() }}"
+            },
+            {
+              "id": "a77d7ddd-0375-5c5f-928f-b1b0e92dccc3",
+              "name": "extraction_id",
+              "type": "string",
+              "value": "={{ String($json['Extraction id'] || '').trim() }}"
+            },
+            {
+              "id": "a7936f6a-ca19-5e86-a108-1675619b0b18",
+              "name": "unit_co_map",
+              "type": "string",
+              "value": "={{ String($json['Unit to CO mapping (only if not printed)'] || '').trim() }}"
+            },
+            {
+              "id": "643879ea-dfa3-563b-8169-8ba561ae9de2",
+              "name": "review_expires_at",
+              "type": "string",
+              "value": "={{ $now.toUTC().plus({ hours: 48 }).toISO() }}"
+            },
+            {
+              "id": "4553e3e1-e584-5c38-adfa-397f2dccdbea",
+              "name": "hod_expires_at",
+              "type": "string",
+              "value": "={{ $now.toUTC().plus({ days: 7 }).toISO() }}"
+            },
+            {
+              "id": "eea36f99-3213-5382-a113-13d3d7729d6a",
+              "name": "notify_mode",
+              "type": "string",
+              "value": "dry_run"
+            },
+            {
+              "id": "96c95428-0c65-52f0-8f8b-222b8db1da6a",
+              "name": "hours_per_session",
+              "type": "number",
+              "value": 1
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9dbbfbbc-c2db-5e36-b8b2-e92838015d57",
+      "name": "Request",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "ef04a727-1026-53d1-ab24-f8a6d92e667f",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.db_id }}/values:batchGet?ranges=syllabus_extractions&ranges=syllabus_verifications&ranges=ingest_log&ranges=courses&ranges=calendar&ranges=s2_lesson_plans",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "d1cff217-e8a5-5ac7-90d1-c530e8d6dd4f",
+      "name": "Read inputs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\n// Deterministic gate + gap blocking + calendar allocation. Nothing here is decided by AI.\nconst R = $('Request').first().json; const T = tables($json);\nconst block = reason => [{ json: { ok: false, reason } }];\nconst X = T.syllabus_extractions.find(r => r.extraction_id === R.extraction_id);\nif (!X) return block('unknown extraction id');\nconst V = T.syllabus_verifications.filter(r => r.extraction_id === R.extraction_id).sort((a, b) => a.ts < b.ts ? -1 : 1);\nconst last = V[V.length - 1];\nif (!last) {\n  const expired = T.ingest_log.some(r => r.file_id === X.file_id && r.event === 'EXPIRED');\n  return block(expired ? 'verification link EXPIRED unused; re-upload the syllabus' : 'syllabus not verified yet (PENDING_VERIFICATION)');\n}\nif (last.decision !== 'VERIFIED') return block(`latest faculty decision is ${last.decision}, not VERIFIED`);\nif (last.faculty_email !== X.faculty_email || X.faculty_email !== R.faculty_email)\n  return block('requesting faculty is not the faculty who submitted and verified this syllabus');\nconst plans = T.s2_lesson_plans.filter(r => r.extraction_id === R.extraction_id);\nconst lastByPlan = {}; for (const p of plans) lastByPlan[p.plan_id] = p.status;\nconst open = Object.entries(lastByPlan).find(([, s]) => ['DRAFT', 'IN_REVIEW', 'PENDING_HOD', 'HOD_APPROVED', 'DOC_FAILED'].includes(s));\nif (open) return block(`plan ${open[0]} for this syllabus is still ${open[1]}; finish or withdraw it first`);\nconst course = T.courses.find(c => c.course_code === X.course_code);\nif (!course) return block(`course ${X.course_code} is not in the courses tab (class days / lecture hours unknown)`);\nconst units = JSON.parse(X.units_json); const cos = JSON.parse(X.course_outcomes_json).map(c => c.co_id);\n// faculty-supplied unit->CO mapping (only used where the syllabus prints none)\nconst map = {}; let mapErr = null;\nfor (const part of R.unit_co_map.split(',').map(s => s.trim()).filter(Boolean)) {\n  const m = part.match(/^(\\d+)\\s*:\\s*(CO\\d+)$/i); if (!m) { mapErr = `cannot read mapping \"${part}\" (use 1:CO1, 2:CO2)`; break; }\n  map[Number(m[1])] = m[2].toUpperCase();\n}\nif (mapErr) return block(mapErr);\nconst gaps = []; let usedMap = false;\nfor (const u of units) {\n  if (!u.co) { if (map[u.unit_no]) { u.co = map[u.unit_no]; usedMap = true; } else gaps.push(`unit ${u.unit_no}: no CO printed and none supplied`); }\n  if (u.co && !cos.includes(u.co)) gaps.push(`unit ${u.unit_no}: ${u.co} is not a course outcome of this syllabus`);\n  for (const t of u.topics) if (!Number.isInteger(t.hours_printed) || t.hours_printed < 1) gaps.push(`unit ${u.unit_no} \"${t.topic}\": topic hours not printed`);\n}\nif (gaps.length) return block('blocking gaps: ' + gaps.join('; '));\nconst total = units.reduce((s, u) => s + u.topics.reduce((a, t) => a + t.hours_printed, 0), 0);\nif (X.total_hours_printed !== '' && Number(X.total_hours_printed) !== total) return block(`topic hours add up to ${total}, syllabus prints ${X.total_hours_printed}`);\nif (Number(course.lecture_hours) !== total) return block(`topic hours ${total} differ from course lecture hours ${course.lecture_hours} (courses tab)`);\n// allocation: one session of hours_per_session per class day, syllabus order. TODO(VIIT): confirm rule.\nconst hps = Number(R.hours_per_session) || 1;\nconst days = String(course.class_days).split(',').map(s => s.trim());\nconst slots = T.calendar.filter(r => r.type === 'teaching' && days.includes(r.day)).map(r => r.date);\nconst sessions = []; let n = 0;\nfor (const u of units) for (const t of u.topics) {\n  const k = Math.ceil(t.hours_printed / hps);\n  for (let h = 1; h <= k; h++) { n++; sessions.push({ session_no: n, date: slots[n - 1] || null, unit_no: u.unit_no, co: u.co,\n    topic: t.topic + (k > 1 ? ` (part ${h}/${k})` : '') }); }\n}\nif (n > slots.length) return block(`needs ${n} class slots, calendar has only ${slots.length} teaching ${course.class_days} days`);\n// version is NOT decided here: it is reserved atomically in s2_versions after the gate (never reused)\nreturn [{ json: { ok: true, reservation: `${$execution.id}-${Math.random().toString(36).slice(2, 10)}`, course_code: X.course_code,\n  course_name: X.course_name, department: X.department, semester: X.semester, cos: JSON.parse(X.course_outcomes_json),\n  units, sessions, slots, spare_slots: slots.length - n, class_days: course.class_days,\n  unit_co_source: usedMap ? 'faculty-supplied mapping' : 'printed in syllabus' } }];"
+      },
+      "id": "94699254-7f66-52b1-8117-76cba0431110",
+      "name": "Gate checks (code)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ce68fe78-e2b4-5942-912b-c597eaef82aa",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "4a674338-23d6-5c2f-8400-63a338251178",
+      "name": "Gate passed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_versions!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Gate checks (code)').first().json.course_code, $('Gate checks (code)').first().json.reservation, $execution.id, new Date().toISOString(), 'reserved' ]] }) }}"
+      },
+      "id": "1edafa55-ad24-5b78-ac84-30c6352de9d4",
+      "name": "Reserve version",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_versions",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "485f91f0-1372-54d6-9a5c-d2acd265503d",
+      "name": "Read versions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const G = $('Gate checks (code)').first().json;\nconst rows = ($json.values || []).slice(1).filter(r => r[0] === G.course_code);\nconst idx = rows.findIndex(r => r[1] === G.reservation);\nif (idx < 0) throw new Error('version reservation not found');\nconst version = idx + 1;\nreturn [{ json: { ...G, version, plan_id: `${G.course_code}-S2-v${version}` } }];"
+      },
+      "id": "148aa79e-99e9-5886-99da-b6ec62ba23f7",
+      "name": "Gate (code)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('Request').first().json.extraction_id, '', $('Request').first().json.faculty_email, 'BLOCKED', $('Gate checks (code)').first().json.reason ]] }) }}"
+      },
+      "id": "dc97a0b7-8bba-5586-9d86-001d364467c1",
+      "name": "Log BLOCKED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2400,
+        260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const G = $('Gate (code)').first().json;\nconst SYSTEM = \"You help a faculty member draft a session-wise lesson plan from a VERIFIED syllabus.\\n\\nEach session below already has a fixed number, unit, topic and course outcome (CO). Do not change\\nthem and do not add or drop sessions. For EVERY session number given, write:\\n- objective: one sentence starting with \\\"Students will be able to\\\" and an action verb.\\n- methodology: exactly one of: Lecture | Lecture + demo | Problem solving | Think-pair-share | Flipped / discussion | Quiz\\n- activity: one concrete in-class activity, max 25 words.\\n- assessment: how learning is checked in that session, max 15 words.\\n\\nStay strictly within the session's topic. Return JSON only, matching the schema, one object per\\nsession number.\\n\";\nreturn [{ json: { db_id: $('Get config').first().json.db_id, cfg: $('Get config').first().json.cfg, workflow: 'S2', prompt_name: 's2_session_draft', prompt_version: 1,\n  system: SYSTEM, schema: {\"type\": \"object\", \"required\": [\"sessions\"], \"properties\": {\"sessions\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"session_no\", \"objective\", \"methodology\", \"activity\", \"assessment\"], \"properties\": {\"session_no\": {\"type\": \"integer\"}, \"objective\": {\"type\": \"string\"}, \"methodology\": {\"type\": \"string\", \"enum\": [\"Lecture\", \"Lecture + demo\", \"Problem solving\", \"Think-pair-share\", \"Flipped / discussion\", \"Quiz\"]}, \"activity\": {\"type\": \"string\"}, \"assessment\": {\"type\": \"string\"}}}}}}, sensitive: false, pdf_b64: null,\n  user: 'Course: ' + G.course_code + ' ' + G.course_name + '\\nSessions:\\n' + G.sessions.map(s => 'S' + s.session_no + ' | Unit ' + s.unit_no + ' | ' + s.topic + ' | ' + s.co).join('\\n'),\n  ctx: { wanted: G.sessions.map(s => s.session_no), drafts: {}, round: 0 } } }];"
+      },
+      "id": "95d15540-a38f-50ac-86cf-cb7565f83739",
+      "name": "Draft call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit02llmcall000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "5de36506-2e6c-5d6b-a375-e82a241846ca",
+      "name": "Gemini draft (logged)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const METHODS = [\"Lecture\", \"Lecture + demo\", \"Problem solving\", \"Think-pair-share\", \"Flipped / discussion\", \"Quiz\"]; const G = $('Gate (code)').first().json;\nconst ctx = $json.ctx; const drafts = { ...ctx.drafts };\nfor (const d of (($json.ok && $json.data && $json.data.sessions) || [])) if (ctx.wanted.includes(Number(d.session_no))) drafts[d.session_no] = d;\nconst failing = [], reasons = {};\nfor (const s of G.sessions) {\n  const d = drafts[s.session_no], p = [];\n  if (!d) p.push('missing');\n  else {\n    if (!METHODS.includes(d.methodology)) p.push('methodology must be one of: ' + METHODS.join(' | '));\n    if (!/^Students will be able to\\s+\\w+/i.test(String(d.objective || ''))) p.push('objective must start with \"Students will be able to <verb>\"');\n    for (const f of ['activity', 'assessment']) if (!String(d[f] || '').trim()) p.push(f + ' empty');\n    if (String(d.activity || '').split(/\\s+/).length > 40) p.push('activity over 40 words');\n  }\n  if (p.length) { failing.push(s.session_no); reasons[s.session_no] = p; }\n}\nconst round = ctx.round + 1;\nreturn [{ json: { ctx: { ...ctx, drafts, round, failing, reasons, wanted: failing }, repair: failing.length > 0 && round <= 2, llm_ok: $json.ok } }];"
+      },
+      "id": "edabb31e-7653-56f6-ac37-558f1604db10",
+      "name": "Check drafts (code)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1cbf646d-4993-5f5b-b557-9183571e7177",
+              "leftValue": "={{ $json.repair }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "2c95b2da-095b-568e-9e48-4789b0d7ac31",
+      "name": "Needs repair?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3360,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const G = $('Gate (code)').first().json; const c = $json.ctx;\nconst SYSTEM = \"You help a faculty member draft a session-wise lesson plan from a VERIFIED syllabus.\\n\\nEach session below already has a fixed number, unit, topic and course outcome (CO). Do not change\\nthem and do not add or drop sessions. For EVERY session number given, write:\\n- objective: one sentence starting with \\\"Students will be able to\\\" and an action verb.\\n- methodology: exactly one of: Lecture | Lecture + demo | Problem solving | Think-pair-share | Flipped / discussion | Quiz\\n- activity: one concrete in-class activity, max 25 words.\\n- assessment: how learning is checked in that session, max 15 words.\\n\\nStay strictly within the session's topic. Return JSON only, matching the schema, one object per\\nsession number.\\n\";\nreturn [{ json: { db_id: $('Get config').first().json.db_id, cfg: $('Get config').first().json.cfg, workflow: 'S2', prompt_name: 's2_session_draft', prompt_version: 1,\n  system: SYSTEM, schema: {\"type\": \"object\", \"required\": [\"sessions\"], \"properties\": {\"sessions\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"session_no\", \"objective\", \"methodology\", \"activity\", \"assessment\"], \"properties\": {\"session_no\": {\"type\": \"integer\"}, \"objective\": {\"type\": \"string\"}, \"methodology\": {\"type\": \"string\", \"enum\": [\"Lecture\", \"Lecture + demo\", \"Problem solving\", \"Think-pair-share\", \"Flipped / discussion\", \"Quiz\"]}, \"activity\": {\"type\": \"string\"}, \"assessment\": {\"type\": \"string\"}}}}}}, sensitive: false, pdf_b64: null, ctx: c,\n  user: 'Redo ONLY these sessions; the previous answer failed the checks given.\\n' + G.sessions.filter(s => c.failing.includes(s.session_no))\n    .map(s => 'S' + s.session_no + ' | Unit ' + s.unit_no + ' | ' + s.topic + ' | ' + s.co + ' | failed: ' + c.reasons[s.session_no].join('; ')).join('\\n') } }];"
+      },
+      "id": "f0d6e174-dd55-5544-950f-06e2d5313eec",
+      "name": "Repair call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit02llmcall000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "a1e2e205-9db7-5d66-b1f5-6d1635225e1e",
+      "name": "Gemini repair (logged)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3840,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const G = $('Gate (code)').first().json; const c = $json.ctx;\nif (c.failing.length) return [{ json: { ok: false, reason: 'AI draft still failing after 2 repairs: sessions ' + c.failing.join(', ') } }];\nconst rows = G.sessions.map(s => { const d = c.drafts[s.session_no];\n  return [G.plan_id, s.session_no, s.date, s.unit_no, s.topic, s.co, d.objective, d.methodology, d.activity, d.assessment]; });\nreturn [{ json: { ok: true, rows } }];"
+      },
+      "id": "c90f1c2a-378c-5893-85ca-6f640628d137",
+      "name": "Draft rows (code)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4080,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1119fcfd-d948-5402-888c-706413be3064",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "eb9719f7-0972-5dd2-80d6-a8ff171e701e",
+      "name": "Draft ok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('Request').first().json.extraction_id, ($('Gate (code)').isExecuted && $('Gate (code)').first().json.plan_id) || '', $('Request').first().json.faculty_email, 'DRAFT_FAILED', $json.reason ]] }) }}"
+      },
+      "id": "b2b467a3-f54a-57ad-a908-355a4ee73349",
+      "name": "Log DRAFT_FAILED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4560,
+        260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_sessions!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: $('Draft rows (code)').first().json.rows }) }}"
+      },
+      "id": "5dd53aed-cc68-59f0-bba8-04afe6fe04c2",
+      "name": "Save sessions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4800,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_lesson_plans!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Gate (code)').first().json.plan_id, $('Gate (code)').first().json.version, new Date().toISOString(), $('Request').first().json.extraction_id, $('Gate (code)').first().json.course_code, $('Request').first().json.faculty_email, 'DRAFT', $('Gate (code)').first().json.unit_co_source, '', 'sessions ' + $('Gate (code)').first().json.sessions.length + ', spare slots ' + $('Gate (code)').first().json.spare_slots, $execution.id ]] }) }}"
+      },
+      "id": "99bfaeba-983b-574f-9c04-a5c7ae3f48ae",
+      "name": "Plan DRAFT",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5040,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('Request').first().json.extraction_id, ($('Gate (code)').isExecuted && $('Gate (code)').first().json.plan_id) || '', $('Request').first().json.faculty_email, 'GENERATED', 'sessions ' + $('Gate (code)').first().json.sessions.length ]] }) }}"
+      },
+      "id": "384c44de-9435-5017-bb17-9c2017231eb6",
+      "name": "Log GENERATED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5280,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d8c2b9a1-b12e-565f-92dc-34d6b10a78a4",
+              "name": "to",
+              "type": "string",
+              "value": "={{ $('Request').first().json.faculty_email }}"
+            },
+            {
+              "id": "d21d8e9b-6eb3-57d8-835d-1b29abb65b93",
+              "name": "subject",
+              "type": "string",
+              "value": "={{ 'Review lesson plan ' + $('Gate (code)').first().json.plan_id }}"
+            },
+            {
+              "id": "1bf93a2f-b807-5fdc-8e20-d4b5d107a318",
+              "name": "body",
+              "type": "string",
+              "value": "={{ 'Draft saved in tab s2_sessions. Review, edit if needed, then submit to the HoD. Link expires ' + $('Request').first().json.review_expires_at + ' (UTC).' }}"
+            },
+            {
+              "id": "96249fd7-1f65-59bf-b965-aa1f7b9a2fa5",
+              "name": "link",
+              "type": "string",
+              "value": "={{ $execution.resumeFormUrl }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a6b9b026-2b89-5c1c-8da8-0b7bbf59aa06",
+      "name": "Outbox: faculty review",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0cb5a6a6-a47b-506a-b804-4bfb6072c38b",
+              "leftValue": "={{ $('Request').first().json.notify_mode !== 'dry_run' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a09931b5-9310-577d-99e1-b676c738a6f7",
+      "name": "Outbox: faculty review send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ ($('Request').first().json.notify_mode === 'test_redirect' ? $('Get config').first().json.cfg.hod_email : $json.to) }}",
+        "subject": "={{ (($('Request').first().json.notify_mode === 'test_redirect' ? '[TEST, intended for ' + $json.to + '] ' : '') + $json.subject) }}",
+        "emailType": "html",
+        "message": "={{ '<p>' + $json.body + '</p><p><a href=\"' + $json.link + '\">Review the draft</a></p>' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "60d697a2-9640-557b-a8eb-b50753a87d91",
+      "name": "Outbox: faculty review mail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        6000,
+        0
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "viitCredGmail001",
+          "name": "VIIT Gmail"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/notifications_outbox!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $('Outbox: faculty review').first().json.to, $('Outbox: faculty review').first().json.subject, $('Outbox: faculty review').first().json.body, $('Outbox: faculty review').first().json.link, ($('Request').first().json.notify_mode === 'dry_run' ? 'DRY_RUN (not sent)' : 'SENT (' + $('Request').first().json.notify_mode + ') to ' + ($('Request').first().json.notify_mode === 'test_redirect' ? $('Get config').first().json.cfg.hod_email : $('Outbox: faculty review').first().json.to)) ]] }) }}",
+        "options": {}
+      },
+      "id": "f201070b-99d6-5c76-bf5f-7f64b369b2a2",
+      "name": "Outbox: faculty review (record)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6240,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "resume": "form",
+        "formTitle": "Review the AI-drafted lesson plan",
+        "formDescription": "Open the DB sheet, tab s2_sessions (your plan id). Edit objective / methodology / activity / assessment if needed; dates, topics and COs come from the calendar and the verified syllabus. Every rule is re-checked when you continue. Expires in 48 hours.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Your email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Submit to HoD"
+                  },
+                  {
+                    "option": "I edited the sheet - re-check"
+                  },
+                  {
+                    "option": "Withdraw this draft"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Notes",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "limitWaitTime": true,
+        "limitType": "atSpecifiedTime",
+        "maxDateAndTime": "={{ $('Request').first().json.review_expires_at }}",
+        "options": {}
+      },
+      "id": "f1a951b7-d30d-5ff8-8777-2a2e635863a7",
+      "name": "Faculty review",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        6480,
+        0
+      ],
+      "webhookId": "630a3e05-3ce1-573f-931d-4c030a5f347e"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b97728a1-eaf4-5780-877b-018d2376255d",
+              "leftValue": "={{ !!$json['Your email'] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "38af0c5c-8c60-567c-aabe-06cfb39d8c23",
+      "name": "Review submitted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_lesson_plans!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Gate (code)').first().json.plan_id, $('Gate (code)').first().json.version, new Date().toISOString(), $('Request').first().json.extraction_id, $('Gate (code)').first().json.course_code, $('Request').first().json.faculty_email, 'EXPIRED', $('Gate (code)').first().json.unit_co_source, '', 'faculty review link expired', $execution.id ]] }) }}"
+      },
+      "id": "f7387afe-a83f-5b8a-a6ba-09f78062757f",
+      "name": "Plan EXPIRED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6960,
+        260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "838c2a43-f2f4-53d5-9965-f9741d0d38ce",
+              "leftValue": "={{ String($json['Your email']).trim().toLowerCase() === $('Request').first().json.faculty_email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "4924826f-cc9e-5671-bb97-32ec60220a86",
+      "name": "Same faculty?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a602c4fe-ad46-5b95-a42d-c5c643caf3b0",
+              "leftValue": "={{ $runIndex >= 2 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "2f8e71c8-a3e5-521b-8b1c-ab13828f4b51",
+      "name": "Too many attempts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7440,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_lesson_plans!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Gate (code)').first().json.plan_id, $('Gate (code)').first().json.version, new Date().toISOString(), $('Request').first().json.extraction_id, $('Gate (code)').first().json.course_code, $('Request').first().json.faculty_email, 'LOCKED', $('Gate (code)').first().json.unit_co_source, '', '3 wrong emails at faculty review', $execution.id ]] }) }}"
+      },
+      "id": "fe0f4309-cedf-598e-9576-ff93e3510ce3",
+      "name": "Plan LOCKED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7680,
+        400
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('Request').first().json.extraction_id, ($('Gate (code)').isExecuted && $('Gate (code)').first().json.plan_id) || '', $('Request').first().json.faculty_email, 'IDENTITY_MISMATCH', $('Faculty review').last().json['Your email'] ]] }) }}"
+      },
+      "id": "065f7ba5-7ec0-5a3d-ab65-59a98beab862",
+      "name": "Log wrong email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7920,
+        260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "60397620-621f-5182-99bf-fd4063b93a0f",
+              "leftValue": "={{ $('Faculty review').last().json.Decision === 'Withdraw this draft' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "d97a0e6f-de4b-502e-9107-fa0a6cc68b29",
+      "name": "Withdraw?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        8160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_lesson_plans!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Gate (code)').first().json.plan_id, $('Gate (code)').first().json.version, new Date().toISOString(), $('Request').first().json.extraction_id, $('Gate (code)').first().json.course_code, $('Request').first().json.faculty_email, 'WITHDRAWN', $('Gate (code)').first().json.unit_co_source, '', String($('Faculty review').last().json.Notes || ''), $execution.id ]] }) }}"
+      },
+      "id": "6a4dba55-b91a-5140-9099-738e6e9e0288",
+      "name": "Plan WITHDRAWN",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        8400,
+        -260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_sessions",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "1c005527-5190-570f-9da8-b2eb6d9f3861",
+      "name": "Re-read sessions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        8640,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Server re-runs every rule on what is in the sheet now (faculty may have edited it).\nconst METHODS = [\"Lecture\", \"Lecture + demo\", \"Problem solving\", \"Think-pair-share\", \"Flipped / discussion\", \"Quiz\"]; const G = $('Gate (code)').first().json;\nconst [h, ...rows] = $json.values || [[]];\nconst S = rows.map(r => Object.fromEntries(h.map((k, i) => [k, r[i] ?? '']))).filter(r => r.plan_id === G.plan_id)\n  .sort((a, b) => Number(a.session_no) - Number(b.session_no));\nconst issues = []; const slots = new Set(G.slots); const seen = new Set();\nif (S.length !== G.sessions.length) issues.push(`expected ${G.sessions.length} sessions, found ${S.length}`);\nS.forEach((r, i) => {\n  const want = G.sessions[i] || {};\n  if (Number(r.session_no) !== i + 1) issues.push(`session numbers must run 1..${G.sessions.length}`);\n  if (!slots.has(r.date)) issues.push(`S${r.session_no}: ${r.date} is not a ${G.class_days} teaching day`);\n  if (seen.has(r.date)) issues.push(`S${r.session_no}: date ${r.date} used twice`); seen.add(r.date);\n  if (String(r.topic) !== want.topic || Number(r.unit_no) !== want.unit_no || r.co !== want.co) issues.push(`S${r.session_no}: unit/topic/CO differ from the verified syllabus`);\n  if (!METHODS.includes(r.methodology)) issues.push(`S${r.session_no}: methodology not allowed`);\n  if (!/^Students will be able to\\s+\\w+/i.test(r.objective)) issues.push(`S${r.session_no}: objective format`);\n  for (const f of ['activity', 'assessment']) if (!String(r[f]).trim()) issues.push(`S${r.session_no}: ${f} empty`);\n});\nconst submit = $('Faculty review').last().json.Decision === 'Submit to HoD';\nreturn [{ json: { ok: issues.length === 0, submit, issues: issues.slice(0, 30), sessions: S } }];"
+      },
+      "id": "69faff58-712f-5158-ae68-3e73a79579f2",
+      "name": "Re-check (code)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "69e46463-fede-5a36-b587-6c37dbde30a1",
+              "leftValue": "={{ $json.ok && $json.submit }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "03d0fc26-27a7-5f1b-9340-3bdacaa4cb57",
+      "name": "Pass and submit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        9120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('Request').first().json.extraction_id, ($('Gate (code)').isExecuted && $('Gate (code)').first().json.plan_id) || '', $('Request').first().json.faculty_email, $json.ok ? 'RECHECK_OK' : 'RECHECK_FAILED', $json.issues.join(' | ') || 'all rules pass' ]] }) }}"
+      },
+      "id": "1408c8bd-565a-51c4-8806-a01c585cad99",
+      "name": "Log RECHECK",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        9360,
+        260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_lesson_plans!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Gate (code)').first().json.plan_id, $('Gate (code)').first().json.version, new Date().toISOString(), $('Request').first().json.extraction_id, $('Gate (code)').first().json.course_code, $('Request').first().json.faculty_email, 'PENDING_HOD', $('Gate (code)').first().json.unit_co_source, '', 'faculty submitted; rules pass', $execution.id ]] }) }}"
+      },
+      "id": "c5bcf8e4-b438-56d9-a88a-2a5cf57de702",
+      "name": "Plan PENDING_HOD",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        9600,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "42408554-2bf4-5c83-9c54-41e62dc41913",
+              "name": "to",
+              "type": "string",
+              "value": "={{ $('Get config').first().json.cfg.hod_email }}"
+            },
+            {
+              "id": "fc1dacc3-a654-5061-8226-750a159fd3b4",
+              "name": "subject",
+              "type": "string",
+              "value": "={{ 'Approval needed: ' + ('Lesson plan (S2) — ' + $('Gate (code)').first().json.course_code + ' — ' + $('Gate (code)').first().json.plan_id + ' — ' + $('Request').first().json.faculty_email) }}"
+            },
+            {
+              "id": "8b68f9b5-e4c7-5d39-8ed8-4b8481d31f8b",
+              "name": "body",
+              "type": "string",
+              "value": "={{ 'All rules pass. Sessions in tab s2_sessions. Respond via the link (HoD only).' }}"
+            },
+            {
+              "id": "07b29173-a15c-59fe-9dfc-54272ceba6c7",
+              "name": "link",
+              "type": "string",
+              "value": "={{ 'http://localhost:5678/form/ab9b2e50-2746-5923-a87d-cb12911ad1af?item=' + encodeURIComponent(('Lesson plan (S2) — ' + $('Gate (code)').first().json.course_code + ' — ' + $('Gate (code)').first().json.plan_id + ' — ' + $('Request').first().json.faculty_email)) + '&resume=' + encodeURIComponent($execution.resumeUrl) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "983ab18e-482d-5f3e-a6e3-b2e90fe24094",
+      "name": "Outbox: HoD",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        9840,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "29a742b5-30a4-54c2-9c2f-0a1d64534e2a",
+              "leftValue": "={{ $('Request').first().json.notify_mode !== 'dry_run' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "30393f56-0ea1-5fcf-b0a1-670e58d1982b",
+      "name": "Outbox: HoD send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        10080,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ ($('Request').first().json.notify_mode === 'test_redirect' ? $('Get config').first().json.cfg.hod_email : $json.to) }}",
+        "subject": "={{ (($('Request').first().json.notify_mode === 'test_redirect' ? '[TEST, intended for ' + $json.to + '] ' : '') + $json.subject) }}",
+        "emailType": "html",
+        "message": "={{ '<p>' + $json.body + '</p><p><a href=\"' + $json.link + '\">Respond: Approve / Request changes / Reject</a></p>' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "027ec76b-de70-59b8-9293-24d31d449589",
+      "name": "Outbox: HoD mail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        10320,
+        0
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "viitCredGmail001",
+          "name": "VIIT Gmail"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/notifications_outbox!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $('Outbox: HoD').first().json.to, $('Outbox: HoD').first().json.subject, $('Outbox: HoD').first().json.body, $('Outbox: HoD').first().json.link, ($('Request').first().json.notify_mode === 'dry_run' ? 'DRY_RUN (not sent)' : 'SENT (' + $('Request').first().json.notify_mode + ') to ' + ($('Request').first().json.notify_mode === 'test_redirect' ? $('Get config').first().json.cfg.hod_email : $('Outbox: HoD').first().json.to)) ]] }) }}",
+        "options": {}
+      },
+      "id": "c976f75c-2a61-5c4f-8b64-c893881c2481",
+      "name": "Outbox: HoD (record)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        10560,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "limitType": "atSpecifiedTime",
+        "maxDateAndTime": "={{ $('Request').first().json.hod_expires_at }}",
+        "options": {}
+      },
+      "id": "8717673e-0a5e-554c-b449-6c0da2fb93c2",
+      "name": "Wait for HoD",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        10800,
+        0
+      ],
+      "webhookId": "00214b4e-2012-5cdb-b623-bf39c39a7c98"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $json.body || {}; const label = ('Lesson plan (S2) — ' + $('Gate (code)').first().json.course_code + ' — ' + $('Gate (code)').first().json.plan_id + ' — ' + $('Request').first().json.faculty_email);\nif (!$json.body) return [{ json: { expired: true, valid: false } }];\nconst D = String(b.Decision || ''), C = String(b.Comment || '').trim();\nconst sameItem = String(b.item || '').trim() === label;\nconst okDecision = D === 'Approve' || (['Request changes', 'Reject'].includes(D) && C.length >= 5);\nconst valid = sameItem && okDecision;\nconst reason = !sameItem ? 'item label does not match this plan' : !['Approve', 'Request changes', 'Reject'].includes(D) ? 'unknown decision' : 'comment shorter than 5 characters';\nreturn [{ json: { expired: false, valid, decision: D, comment: C, reason: valid ? '' : reason } }];"
+      },
+      "id": "b7214ffe-9e30-52bf-a68a-6ccb45a9b0e8",
+      "name": "HoD decision (code)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        11040,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f0afd7ea-eba5-5486-b57e-c2992efd7870",
+              "leftValue": "={{ $json.expired }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "22449ea6-81c0-56eb-bb34-9ecbcf5275a3",
+      "name": "HoD expired?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        11280,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_lesson_plans!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Gate (code)').first().json.plan_id, $('Gate (code)').first().json.version, new Date().toISOString(), $('Request').first().json.extraction_id, $('Gate (code)').first().json.course_code, $('Request').first().json.faculty_email, 'HOD_EXPIRED', $('Gate (code)').first().json.unit_co_source, '', 'no HoD decision within 7 days', $execution.id ]] }) }}"
+      },
+      "id": "cf3b75c9-9baf-5a7f-9340-70d17caea8bf",
+      "name": "Plan HOD_EXPIRED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        11520,
+        -260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "954d9ec5-778d-5f2d-87c1-3e0f1efad1f7",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a4247d59-a200-5610-af25-4e06a106083b",
+      "name": "Valid HoD decision?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        11760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3b3154dc-5075-519c-bf3c-cf9a9dcef61e",
+              "leftValue": "={{ $json.decision === 'Approve' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a513d92e-02e1-5c0f-a631-cd0a5cb5a222",
+      "name": "HoD approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        12000,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_lesson_plans!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Gate (code)').first().json.plan_id, $('Gate (code)').first().json.version, new Date().toISOString(), $('Request').first().json.extraction_id, $('Gate (code)').first().json.course_code, $('Request').first().json.faculty_email, 'HOD_APPROVED', $('Gate (code)').first().json.unit_co_source, '', 'HoD approved; Doc generation follows (S2b)', $execution.id ]] }) }}"
+      },
+      "id": "77ce3338-f11a-5ba0-9cca-e4c8ac9f74e2",
+      "name": "Plan HOD_APPROVED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        12240,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('Request').first().json.extraction_id, ($('Gate (code)').isExecuted && $('Gate (code)').first().json.plan_id) || '', $('Request').first().json.faculty_email, 'HOD_APPROVED', $('HoD decision (code)').last().json.comment || 'approved' ]] }) }}"
+      },
+      "id": "cce2b8c6-83d6-5f9e-b79f-6424b67cc30d",
+      "name": "Log HOD_APPROVED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        12480,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viitS2docgen0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "e8d13505-1581-5f29-a014-7c75d57d6c97",
+      "name": "Generate Doc (S2b)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        12720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "af9e0cc8-42f2-5234-83b5-cae91ab8f4c3",
+              "name": "plan_id",
+              "type": "string",
+              "value": "={{ $('Gate (code)').first().json.plan_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1b2310fc-7a98-5277-a3d3-b410a9cdea6a",
+      "name": "Doc request",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        12960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_lesson_plans!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Gate (code)').first().json.plan_id, $('Gate (code)').first().json.version, new Date().toISOString(), $('Request').first().json.extraction_id, $('Gate (code)').first().json.course_code, $('Request').first().json.faculty_email, ($('HoD decision (code)').last().json.decision === 'Request changes' ? 'CHANGES_REQUESTED' : 'REJECTED'), $('Gate (code)').first().json.unit_co_source, '', $('HoD decision (code)').last().json.comment, $execution.id ]] }) }}"
+      },
+      "id": "2427fcdf-7385-5d39-9c5f-625ecee81877",
+      "name": "Plan HoD decision",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        13200,
+        260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('Request').first().json.extraction_id, ($('Gate (code)').isExecuted && $('Gate (code)').first().json.plan_id) || '', $('Request').first().json.faculty_email, 'IDENTITY_MISMATCH', $('Faculty review').last().json['Your email'] + ' (3rd attempt, locked)' ]] }) }}"
+      },
+      "id": "70f37dea-0536-5538-b0cd-6b522dc470b6",
+      "name": "Log final wrong email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        13440,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('Request').first().json.extraction_id, ($('Gate (code)').isExecuted && $('Gate (code)').first().json.plan_id) || '', $('Request').first().json.faculty_email, 'LOCKED', '3 wrong emails at faculty review' ]] }) }}"
+      },
+      "id": "17a299d1-3c35-5be1-b4d0-d0d2db95bdda",
+      "name": "Log LOCKED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        13680,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('Request').first().json.extraction_id, ($('Gate (code)').isExecuted && $('Gate (code)').first().json.plan_id) || '', $('Request').first().json.faculty_email, 'EXPIRED', 'faculty review link expired unused' ]] }) }}"
+      },
+      "id": "1676b7e5-cf96-5470-a270-598e1419b1e0",
+      "name": "Log EXPIRED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        13920,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('Request').first().json.extraction_id, ($('Gate (code)').isExecuted && $('Gate (code)').first().json.plan_id) || '', $('Request').first().json.faculty_email, 'WITHDRAWN', String($('Faculty review').last().json.Notes || '') ]] }) }}"
+      },
+      "id": "bfd54ff2-f6d4-5609-8259-95d4af258d72",
+      "name": "Log WITHDRAWN",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        14160,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('Request').first().json.extraction_id, ($('Gate (code)').isExecuted && $('Gate (code)').first().json.plan_id) || '', $('Request').first().json.faculty_email, 'SUBMITTED_TO_HOD', 'rules pass; HoD request sent (dry run)' ]] }) }}"
+      },
+      "id": "440ef49a-d330-5c57-90e7-26ad806e756e",
+      "name": "Log SUBMITTED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        14400,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('Request').first().json.extraction_id, ($('Gate (code)').isExecuted && $('Gate (code)').first().json.plan_id) || '', $('Request').first().json.faculty_email, 'HOD_EXPIRED', 'no HoD decision before the link expired' ]] }) }}"
+      },
+      "id": "7ec00668-dded-51d4-91b4-a540dfe7cbca",
+      "name": "Log HOD_EXPIRED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        14640,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('Request').first().json.extraction_id, ($('Gate (code)').isExecuted && $('Gate (code)').first().json.plan_id) || '', $('Request').first().json.faculty_email, 'HOD_DECISION_REFUSED', $('HoD decision (code)').last().json.reason + ' (decision: ' + $('HoD decision (code)').last().json.decision + '); HoD request re-sent' ]] }) }}"
+      },
+      "id": "1a44d8ef-5b40-5842-a35e-5971ce7eafaf",
+      "name": "Log HoD refused",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        14880,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('Request').first().json.extraction_id, ($('Gate (code)').isExecuted && $('Gate (code)').first().json.plan_id) || '', $('Request').first().json.faculty_email, ($('HoD decision (code)').last().json.decision === 'Request changes' ? 'CHANGES_REQUESTED' : 'REJECTED'), $('HoD decision (code)').last().json.comment ]] }) }}"
+      },
+      "id": "8b03c8bf-3f12-53b7-a938-5c40602ac0aa",
+      "name": "Log HoD decision",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        15120,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/approvals!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), 'lesson_plan_s2', $('Gate (code)').first().json.plan_id, $('Request').first().json.faculty_email, $('Get config').first().json.cfg.hod_email, ($('HoD decision (code)').last().json.decision === 'Request changes' ? 'CHANGES_REQUESTED' : 'REJECTED'), $('HoD decision (code)').last().json.comment ]] }) }}"
+      },
+      "id": "c2d88eed-5411-53d6-9183-4345de2978ca",
+      "name": "Approvals: decision",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        15360,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/approvals!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), 'lesson_plan_s2', $('Gate (code)').first().json.plan_id, $('Request').first().json.faculty_email, $('Get config').first().json.cfg.hod_email, 'APPROVED', $('HoD decision (code)').last().json.comment || '' ]] }) }}"
+      },
+      "id": "ed1f9256-5010-55b7-878c-e2b02dc28a9f",
+      "name": "Approvals: APPROVED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        15600,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Faculty: start from verified syllabus": {
+      "main": [
+        [
+          {
+            "node": "Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test run": {
+      "main": [
+        [
+          {
+            "node": "Test input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test input": {
+      "main": [
+        [
+          {
+            "node": "Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Read inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read inputs": {
+      "main": [
+        [
+          {
+            "node": "Gate checks (code)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate checks (code)": {
+      "main": [
+        [
+          {
+            "node": "Gate passed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate passed?": {
+      "main": [
+        [
+          {
+            "node": "Reserve version",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log BLOCKED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reserve version": {
+      "main": [
+        [
+          {
+            "node": "Read versions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read versions": {
+      "main": [
+        [
+          {
+            "node": "Gate (code)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate (code)": {
+      "main": [
+        [
+          {
+            "node": "Draft call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft call": {
+      "main": [
+        [
+          {
+            "node": "Gemini draft (logged)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini draft (logged)": {
+      "main": [
+        [
+          {
+            "node": "Check drafts (code)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check drafts (code)": {
+      "main": [
+        [
+          {
+            "node": "Needs repair?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs repair?": {
+      "main": [
+        [
+          {
+            "node": "Repair call",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Draft rows (code)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Repair call": {
+      "main": [
+        [
+          {
+            "node": "Gemini repair (logged)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini repair (logged)": {
+      "main": [
+        [
+          {
+            "node": "Check drafts (code)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft rows (code)": {
+      "main": [
+        [
+          {
+            "node": "Draft ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft ok?": {
+      "main": [
+        [
+          {
+            "node": "Save sessions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log DRAFT_FAILED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save sessions": {
+      "main": [
+        [
+          {
+            "node": "Plan DRAFT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan DRAFT": {
+      "main": [
+        [
+          {
+            "node": "Log GENERATED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log GENERATED": {
+      "main": [
+        [
+          {
+            "node": "Outbox: faculty review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Faculty review": {
+      "main": [
+        [
+          {
+            "node": "Review submitted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review submitted?": {
+      "main": [
+        [
+          {
+            "node": "Same faculty?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Plan EXPIRED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan EXPIRED": {
+      "main": [
+        [
+          {
+            "node": "Log EXPIRED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Same faculty?": {
+      "main": [
+        [
+          {
+            "node": "Withdraw?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Too many attempts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Too many attempts?": {
+      "main": [
+        [
+          {
+            "node": "Log final wrong email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log wrong email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log final wrong email": {
+      "main": [
+        [
+          {
+            "node": "Plan LOCKED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan LOCKED": {
+      "main": [
+        [
+          {
+            "node": "Log LOCKED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log wrong email": {
+      "main": [
+        [
+          {
+            "node": "Faculty review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Withdraw?": {
+      "main": [
+        [
+          {
+            "node": "Plan WITHDRAWN",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Re-read sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan WITHDRAWN": {
+      "main": [
+        [
+          {
+            "node": "Log WITHDRAWN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read sessions": {
+      "main": [
+        [
+          {
+            "node": "Re-check (code)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-check (code)": {
+      "main": [
+        [
+          {
+            "node": "Pass and submit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pass and submit?": {
+      "main": [
+        [
+          {
+            "node": "Plan PENDING_HOD",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log RECHECK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log RECHECK": {
+      "main": [
+        [
+          {
+            "node": "Faculty review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan PENDING_HOD": {
+      "main": [
+        [
+          {
+            "node": "Log SUBMITTED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log SUBMITTED": {
+      "main": [
+        [
+          {
+            "node": "Outbox: HoD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for HoD": {
+      "main": [
+        [
+          {
+            "node": "HoD decision (code)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HoD decision (code)": {
+      "main": [
+        [
+          {
+            "node": "HoD expired?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HoD expired?": {
+      "main": [
+        [
+          {
+            "node": "Plan HOD_EXPIRED",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Valid HoD decision?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan HOD_EXPIRED": {
+      "main": [
+        [
+          {
+            "node": "Log HOD_EXPIRED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid HoD decision?": {
+      "main": [
+        [
+          {
+            "node": "HoD approved?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log HoD refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log HoD refused": {
+      "main": [
+        [
+          {
+            "node": "Outbox: HoD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HoD approved?": {
+      "main": [
+        [
+          {
+            "node": "Plan HOD_APPROVED",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Plan HoD decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan HoD decision": {
+      "main": [
+        [
+          {
+            "node": "Log HoD decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log HoD decision": {
+      "main": [
+        [
+          {
+            "node": "Approvals: decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan HOD_APPROVED": {
+      "main": [
+        [
+          {
+            "node": "Log HOD_APPROVED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log HOD_APPROVED": {
+      "main": [
+        [
+          {
+            "node": "Approvals: APPROVED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approvals: APPROVED": {
+      "main": [
+        [
+          {
+            "node": "Doc request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Doc request": {
+      "main": [
+        [
+          {
+            "node": "Generate Doc (S2b)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outbox: faculty review (record)": {
+      "main": [
+        [
+          {
+            "node": "Faculty review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outbox: faculty review": {
+      "main": [
+        [
+          {
+            "node": "Outbox: faculty review send?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outbox: faculty review send?": {
+      "main": [
+        [
+          {
+            "node": "Outbox: faculty review mail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Outbox: faculty review (record)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outbox: faculty review mail": {
+      "main": [
+        [
+          {
+            "node": "Outbox: faculty review (record)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outbox: HoD (record)": {
+      "main": [
+        [
+          {
+            "node": "Wait for HoD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outbox: HoD": {
+      "main": [
+        [
+          {
+            "node": "Outbox: HoD send?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outbox: HoD send?": {
+      "main": [
+        [
+          {
+            "node": "Outbox: HoD mail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Outbox: HoD (record)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outbox: HoD mail": {
+      "main": [
+        [
+          {
+            "node": "Outbox: HoD (record)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

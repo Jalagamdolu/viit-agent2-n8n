@@ -1,0 +1,9 @@
+key,value,note
+hod_email,SET_ME,HoD approval mails go here (demo: your own address)
+hod_name,Dr. Synthetic HoD,synthetic
+department,CSE,synthetic
+academic_year,2026-27,synthetic
+institution,VIIT (synthetic demo data),TODO(VIIT): real header text
+gemini_model_primary,gemini-3.5-flash-lite,free tier
+gemini_model_secondary,gemini-3.1-flash-lite,"free tier, separate quota"
+groq_model,openai/gpt-oss-120b,fallback

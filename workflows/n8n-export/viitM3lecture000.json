@@ -1,0 +1,920 @@
+{
+  "updatedAt": "2026-12-01T11:19:14.108Z",
+  "createdAt": "2026-12-01T11:19:14.108Z",
+  "id": "viitM3lecture000",
+  "name": "M3 Lecture Material & Quiz",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "VIIT Lecture Material & Quiz (synthetic demo)",
+        "formDescription": "Notes, slide outline and a 10-question quiz grounded in the unit's source notes. You review, HoD approves, then the quiz goes to Google Forms. Synthetic data only.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Faculty email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Course code",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "SYN-CS301"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Unit",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "1"
+                  },
+                  {
+                    "option": "2"
+                  },
+                  {
+                    "option": "3"
+                  },
+                  {
+                    "option": "4"
+                  },
+                  {
+                    "option": "5"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Topic focus (optional)",
+              "fieldType": "text"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "122f2960-6e70-5460-9c83-ac0f4f61d15d",
+      "name": "Faculty: start lecture material",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "9a6f91bd-d7cb-5c91-9f2f-1bdca387626f"
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $input.first().json;\nreturn [{ json: { faculty_email: String(j['Faculty email']).trim().toLowerCase(),\n  course_code: j['Course code'], unit_no: Number(j['Unit']),\n  topic: String(j['Topic focus (optional)'] || '').trim() } }];"
+      },
+      "id": "ad3098f0-511f-5a9c-8fad-0309d47f70f7",
+      "name": "Read input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "16b073e9-31e0-53d6-a818-0fe8a2ce9f38",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values:batchGet?ranges=syllabus&ranges=quizzes",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "e13e3038-4505-5030-a6ae-c0d8cf80cd6b",
+      "name": "Load syllabus",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst I = $('Read input').first().json; const T = tables($json);\nconst rows = T.syllabus.filter(r => r.course_code === I.course_code && Number(r.unit_no) === I.unit_no);\nif (!rows.length) throw new Error('Unit ' + I.unit_no + ' not in syllabus of ' + I.course_code);\nconst prefix = `${I.course_code}-U${I.unit_no}-Q`;\nconst n = new Set(T.quizzes.filter(r => String(r.quiz_id).startsWith(prefix)).map(r => r.quiz_id)).size + 1;\nreturn [{ json: { ...I, unit_title: rows[0].unit_title, co: rows[0].co,\n  topics: rows.map(r => r.topic), quiz_id: `${prefix}-v${n}` } }];"
+      },
+      "id": "b0cabb8c-d117-567a-b71c-ec125abe0cfb",
+      "name": "Pick unit",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "=/files/data/sources/unit{{ $json.unit_no }}.md",
+        "options": {}
+      },
+      "id": "91c64cd9-19c6-5400-af5c-ba5325077cd2",
+      "name": "Read unit notes",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "binaryPropertyName": "data",
+        "destinationKey": "data",
+        "options": {}
+      },
+      "id": "ec3f3198-24cb-5d51-8f8d-90a844e8f3ff",
+      "name": "Extract text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Retrieval (code): split by '## ' sections, score by keyword overlap with the topic, keep top 6.\nconst U = $('Pick unit').first().json;\nconst text = String($json.data || '');\nconst STOP = new Set('a an the of and or to in on for with by is are be as at from that this it its using use'.split(' '));\nconst toks = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(' ').filter(t => t.length > 1 && !STOP.has(t));\nconst parts = text.split(/\\n(?=## )/).filter(p => p.startsWith('## '));\nif (!parts.length) throw new Error('No \"## \" sections in unit notes');\nconst chunks = parts.map((p, i) => ({ id: `U${U.unit_no}-C${i + 1}`, heading: p.split('\\n')[0].replace(/^##\\s*/, '').trim(),\n  text: p.split('\\n').slice(1).join('\\n').trim() }));\nconst q = toks(U.topic);\nlet picked;\nif (!q.length) picked = chunks.slice(0, 6);\nelse {\n  const scored = chunks.map(c => {\n    const t = toks(c.text), h = toks(c.heading);\n    const score = q.reduce((s, w) => s + t.filter(x => x === w).length + 3 * h.filter(x => x === w).length, 0);\n    return { ...c, score };\n  }).sort((a, b) => b.score - a.score);\n  picked = scored.slice(0, 6).filter((c, i) => c.score > 0 || i < 3);\n}\nreturn [{ json: { chunks: picked.map(({ id, heading, text }) => ({ id, heading, text })),\n  low_relevance: q.length > 0 && picked.every(c => !c.score) } }];"
+      },
+      "id": "7c629df4-e689-5398-adae-0f2db0d2d749",
+      "name": "Retrieve chunks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst SYSTEM = \"You prepare lecture material for one unit of an engineering course, using ONLY the source chunks given.\\n\\nEach chunk has an id like U2-C3. Do not use facts that are not in the chunks.\\n\\nReturn JSON only, matching the schema:\\n- notes: 3-6 sections. Each has a heading, a body in simple markdown (paragraphs and \\\"- \\\" bullets,\\n  max 180 words) and cited_chunks: the ids of the chunks the section is based on.\\n- slides: 8-12 slides, each with a title and 3-5 short bullets.\\n- mcqs: exactly the slots asked for (normally 1-10). For each:\\n  - slot: the slot number asked for.\\n  - question: one clear question answerable from a single chunk.\\n  - options: exactly 4 different options; only one is correct. Distractors must be plausible but\\n    clearly wrong. No distractor may mean the same as the answer or contain it.\\n    No \\\"all of the above\\\" / \\\"none of the above\\\".\\n  - answer: copied character-for-character from one of the options.\\n  - source_chunk_id: the id of the chunk that proves the answer.\\n  - evidence: a short exact quote (5-25 words) copied from that chunk that proves the answer.\\n\\nWhen asked to redo only some slots, return only those slots in mcqs and fix every reason given.\\n\";\nconst SCHEMA = {\"type\": \"object\", \"required\": [\"notes\", \"slides\", \"mcqs\"], \"properties\": {\"notes\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"heading\", \"body\", \"cited_chunks\"], \"properties\": {\"heading\": {\"type\": \"string\"}, \"body\": {\"type\": \"string\"}, \"cited_chunks\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}}}}, \"slides\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"title\", \"bullets\"], \"properties\": {\"title\": {\"type\": \"string\"}, \"bullets\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}}}}, \"mcqs\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"slot\", \"question\", \"options\", \"answer\", \"source_chunk_id\", \"evidence\"], \"properties\": {\"slot\": {\"type\": \"integer\"}, \"question\": {\"type\": \"string\"}, \"options\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}, \"minItems\": 4, \"maxItems\": 4}, \"answer\": {\"type\": \"string\"}, \"source_chunk_id\": {\"type\": \"string\"}, \"evidence\": {\"type\": \"string\"}}}}}};\nconst user = (() => { const U = $('Pick unit').first().json;return 'Course ' + U.course_code + ', Unit ' + U.unit_no + ': ' + U.unit_title + (U.topic ? '\\nFocus: ' + U.topic : '') + '\\nMCQ slots wanted: 1-10\\n\\nSource chunks:\\n' + $json.chunks.map(c => '[' + c.id + '] ' + c.heading + '\\n' + c.text).join('\\n\\n'); })();\nreturn [{ json: {\n  db_id: $('Get config').first().json.db_id, workflow: \"M3\", prompt_name: \"lecture_material\",\n  prompt_version: 1, system: SYSTEM, user, schema: SCHEMA, sensitive: false,\n  pdf_b64: null, ctx: { chunks: $json.chunks, low_relevance: $json.low_relevance, round: 0, notes: null, slides: null, mcqs: {}, wanted: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], notes_wanted: true }, cfg: $('Get config').first().json.cfg\n} }];"
+      },
+      "id": "c262093b-44cc-5b1d-bd44-ab99050aabf8",
+      "name": "Material call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit02llmcall000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "3671651a-708e-558a-99bc-30abee780c4e",
+      "name": "LLM: draft material",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const N_MCQ = 10;\nconst norm = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();\nfunction checkMcq(q, chunks) {\n  const p = [];\n  if (!q) return ['missing'];\n  if (!String(q.question || '').trim()) p.push('question is empty');\n  const opts = Array.isArray(q.options) ? q.options : [];\n  if (opts.length !== 4) p.push('needs exactly 4 options');\n  const n = opts.map(norm);\n  if (new Set(n).size !== n.length || n.some(x => !x)) p.push('options must be 4 different, non-empty texts');\n  const ai = opts.indexOf(q.answer);\n  if (ai < 0) p.push('answer must be copied exactly from one of the options');\n  else {\n    const a = norm(q.answer);\n    n.forEach((o, i) => {\n      if (i === ai || !o) return;\n      if (o === a || (a.length >= 3 && o.includes(a)) || (o.length >= 3 && a.includes(o)))\n        p.push(`option \"${opts[i]}\" means the same as or contains the answer`);\n    });\n  }\n  if (n.some(o => /^(all|none|both) of the above$/.test(o))) p.push('no \"all/none of the above\" options');\n  const ch = chunks.find(c => c.id === q.source_chunk_id);\n  if (!ch) p.push('source_chunk_id must be one of: ' + chunks.map(c => c.id).join(', '));\n  else {\n    const ev = norm(q.evidence);\n    if (ev.split(' ').length < 3) p.push('evidence must be a quote of at least 3 words');\n    else if (!norm(ch.text).includes(ev)) p.push(`evidence is not an exact quote from ${ch.id}`);\n  }\n  return p;\n}\nfunction checkNotes(notes, slides, chunks) {\n  const p = [], ids = new Set(chunks.map(c => c.id));\n  if (!Array.isArray(notes) || !notes.length) p.push('notes are empty');\n  else if (!notes.some(s => (s.cited_chunks || []).some(id => ids.has(id)))) p.push('notes must cite at least one retrieved chunk id');\n  else for (const s of notes) for (const id of (s.cited_chunks || [])) if (!ids.has(id)) p.push(`notes section \"${s.heading}\" cites unknown chunk ${id}`);\n  if (!Array.isArray(slides) || slides.length < 8 || slides.length > 12) p.push('slide outline needs 8-12 slides');\n  return p;\n}\n\nconst ctx = $json.ctx; const mcqs = { ...ctx.mcqs };\nlet notes = ctx.notes, slides = ctx.slides;\nconst d = ($json.ok && $json.data) ? $json.data : {};\nif (ctx.notes_wanted && Array.isArray(d.notes) && d.notes.length) notes = d.notes;\nif (ctx.notes_wanted && Array.isArray(d.slides) && d.slides.length) slides = d.slides;\n(d.mcqs || []).forEach((q, i) => {\n  const slot = Number.isInteger(q.slot) ? q.slot : ctx.wanted[i];\n  if (ctx.wanted.includes(slot)) mcqs[slot] = q;\n});\nconst failing = [], reasons = {};\nfor (let s = 1; s <= N_MCQ; s++) { const p = checkMcq(mcqs[s], ctx.chunks); if (p.length) { failing.push(s); reasons[s] = p; } }\nconst note_issues = checkNotes(notes, slides, ctx.chunks);\nconst round = ctx.round + 1;\nconst needs_repair = (failing.length > 0 || note_issues.length > 0) && round <= 2;\nreturn [{ json: { ctx: { ...ctx, mcqs, notes, slides, round, failing, reasons, note_issues }, needs_repair,\n  ai_error: $json.ok ? null : $json.error } }];"
+      },
+      "id": "d8131462-0908-58b2-8899-de43841b137c",
+      "name": "Check material",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2e710b98-cc94-5b8a-a51a-da4007839d3e",
+              "leftValue": "={{ $json.needs_repair }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "90840dd2-9f15-56c6-abbb-2133de0cc3b6",
+      "name": "Needs repair?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst SYSTEM = \"You prepare lecture material for one unit of an engineering course, using ONLY the source chunks given.\\n\\nEach chunk has an id like U2-C3. Do not use facts that are not in the chunks.\\n\\nReturn JSON only, matching the schema:\\n- notes: 3-6 sections. Each has a heading, a body in simple markdown (paragraphs and \\\"- \\\" bullets,\\n  max 180 words) and cited_chunks: the ids of the chunks the section is based on.\\n- slides: 8-12 slides, each with a title and 3-5 short bullets.\\n- mcqs: exactly the slots asked for (normally 1-10). For each:\\n  - slot: the slot number asked for.\\n  - question: one clear question answerable from a single chunk.\\n  - options: exactly 4 different options; only one is correct. Distractors must be plausible but\\n    clearly wrong. No distractor may mean the same as the answer or contain it.\\n    No \\\"all of the above\\\" / \\\"none of the above\\\".\\n  - answer: copied character-for-character from one of the options.\\n  - source_chunk_id: the id of the chunk that proves the answer.\\n  - evidence: a short exact quote (5-25 words) copied from that chunk that proves the answer.\\n\\nWhen asked to redo only some slots, return only those slots in mcqs and fix every reason given.\\n\";\nconst SCHEMA = {\"type\": \"object\", \"required\": [\"mcqs\"], \"properties\": {\"notes\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"heading\", \"body\", \"cited_chunks\"], \"properties\": {\"heading\": {\"type\": \"string\"}, \"body\": {\"type\": \"string\"}, \"cited_chunks\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}}}}, \"slides\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"title\", \"bullets\"], \"properties\": {\"title\": {\"type\": \"string\"}, \"bullets\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}}}}, \"mcqs\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"slot\", \"question\", \"options\", \"answer\", \"source_chunk_id\", \"evidence\"], \"properties\": {\"slot\": {\"type\": \"integer\"}, \"question\": {\"type\": \"string\"}, \"options\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}, \"minItems\": 4, \"maxItems\": 4}, \"answer\": {\"type\": \"string\"}, \"source_chunk_id\": {\"type\": \"string\"}, \"evidence\": {\"type\": \"string\"}}}}}};\nconst user = (() => { const c = $json.ctx;return 'Redo ONLY these MCQ slots; each failed the checks given.\\n' + c.failing.map(s => 'Slot ' + s + ': ' + c.reasons[s].join('; ') + (c.mcqs[s] ? '\\n  previous: ' + JSON.stringify(c.mcqs[s]) : '')).join('\\n') + (c.note_issues.length ? '\\nAlso redo notes and slides: ' + c.note_issues.join('; ') : '\\nDo not return notes or slides.') + '\\n\\nSource chunks:\\n' + c.chunks.map(x => '[' + x.id + '] ' + x.heading + '\\n' + x.text).join('\\n\\n'); })();\nreturn [{ json: {\n  db_id: $('Get config').first().json.db_id, workflow: \"M3\", prompt_name: \"lecture_material\",\n  prompt_version: 1, system: SYSTEM, user, schema: SCHEMA, sensitive: false,\n  pdf_b64: null, ctx: { ...$json.ctx, wanted: $json.ctx.failing, notes_wanted: $json.ctx.note_issues.length > 0 }, cfg: $('Get config').first().json.cfg\n} }];"
+      },
+      "id": "b0afa7ae-c5f0-5c1b-bfd4-26d5116fa8f1",
+      "name": "Repair call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit02llmcall000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "2c684368-4154-51bb-a9f5-fbd56e6ff2e5",
+      "name": "LLM: repair material",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const N_MCQ = 10;\nconst norm = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();\nfunction checkMcq(q, chunks) {\n  const p = [];\n  if (!q) return ['missing'];\n  if (!String(q.question || '').trim()) p.push('question is empty');\n  const opts = Array.isArray(q.options) ? q.options : [];\n  if (opts.length !== 4) p.push('needs exactly 4 options');\n  const n = opts.map(norm);\n  if (new Set(n).size !== n.length || n.some(x => !x)) p.push('options must be 4 different, non-empty texts');\n  const ai = opts.indexOf(q.answer);\n  if (ai < 0) p.push('answer must be copied exactly from one of the options');\n  else {\n    const a = norm(q.answer);\n    n.forEach((o, i) => {\n      if (i === ai || !o) return;\n      if (o === a || (a.length >= 3 && o.includes(a)) || (o.length >= 3 && a.includes(o)))\n        p.push(`option \"${opts[i]}\" means the same as or contains the answer`);\n    });\n  }\n  if (n.some(o => /^(all|none|both) of the above$/.test(o))) p.push('no \"all/none of the above\" options');\n  const ch = chunks.find(c => c.id === q.source_chunk_id);\n  if (!ch) p.push('source_chunk_id must be one of: ' + chunks.map(c => c.id).join(', '));\n  else {\n    const ev = norm(q.evidence);\n    if (ev.split(' ').length < 3) p.push('evidence must be a quote of at least 3 words');\n    else if (!norm(ch.text).includes(ev)) p.push(`evidence is not an exact quote from ${ch.id}`);\n  }\n  return p;\n}\nfunction checkNotes(notes, slides, chunks) {\n  const p = [], ids = new Set(chunks.map(c => c.id));\n  if (!Array.isArray(notes) || !notes.length) p.push('notes are empty');\n  else if (!notes.some(s => (s.cited_chunks || []).some(id => ids.has(id)))) p.push('notes must cite at least one retrieved chunk id');\n  else for (const s of notes) for (const id of (s.cited_chunks || [])) if (!ids.has(id)) p.push(`notes section \"${s.heading}\" cites unknown chunk ${id}`);\n  if (!Array.isArray(slides) || slides.length < 8 || slides.length > 12) p.push('slide outline needs 8-12 slides');\n  return p;\n}\n\n// After at most 2 repair rounds: drop MCQs that still fail, flag them, decide go/no-go.\nconst ctx = $json.ctx;\nconst valid = [], dropped = [];\nfor (let s = 1; s <= N_MCQ; s++) {\n  const p = checkMcq(ctx.mcqs[s], ctx.chunks);\n  if (p.length) dropped.push({ slot: s, reasons: p }); else valid.push({ slot: s, ...ctx.mcqs[s] });\n}\nconst note_issues = checkNotes(ctx.notes, ctx.slides, ctx.chunks);\nconst ok = valid.length >= 5 && note_issues.length === 0;\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nconst html = `<p><b>${valid.length}</b> MCQs passed all checks${dropped.length ? `, <b style=\"color:#b00\">${dropped.length} dropped</b> (slots ${dropped.map(x => x.slot).join(', ')})` : ''}.\n${ctx.low_relevance ? '<br><b style=\"color:#b60\">Topic focus matched no source section; whole unit used.</b>' : ''}</p>\n<p><b>Notes sections:</b> ${(ctx.notes || []).map(s => esc(s.heading) + ' [' + (s.cited_chunks || []).join(', ') + ']').join('; ')}<br>\n<b>Slides:</b> ${(ctx.slides || []).length}</p>\n<ol style=\"font-size:13px\">${valid.map(q => `<li>${esc(q.question)}<br>${q.options.map(o => o === q.answer ? `<b>&#10004; ${esc(o)}</b>` : esc(o)).join(' | ')}<br><i>source ${esc(q.source_chunk_id)}: \"${esc(q.evidence)}\"</i></li>`).join('')}</ol>`;\nconst why = [...note_issues, ...(valid.length < 5 ? [`only ${valid.length} valid MCQs (need 5)`] : [])];\nreturn [{ json: { ok, valid, dropped, note_issues, html, why: why.join('; '), ctx } }];"
+      },
+      "id": "21318137-5192-5f3c-9adb-64e8b7de145c",
+      "name": "Final checks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "aa83bc0f-5660-5466-a24a-cacce1748688",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "7f160410-97d6-5143-bfec-7f384521e537",
+      "name": "Enough valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Stopped: checks failed",
+        "completionMessage": "={{ 'Nothing was saved. ' + $json.why + '. Try again or pick a different topic focus.' }}",
+        "options": {}
+      },
+      "id": "9ca8c4f1-bfa0-5ad3-9cd5-08cfc4dac988",
+      "name": "Stopped",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        3840,
+        0
+      ],
+      "webhookId": "9ca8c4f1-bfa0-5ad3-9cd5-08cfc4dac988"
+    },
+    {
+      "parameters": {
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "html",
+              "elementName": "info",
+              "html": "={{ $json.html }}"
+            },
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Submit to HoD"
+                  },
+                  {
+                    "option": "Cancel"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "Review lecture material and quiz",
+          "buttonLabel": "Continue"
+        }
+      },
+      "id": "ff29864f-617f-5e93-9108-c7b70fba6d14",
+      "name": "Review material",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        4080,
+        0
+      ],
+      "webhookId": "ff29864f-617f-5e93-9108-c7b70fba6d14"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9d5d8211-09d2-5dea-9f26-8eb841ea0eeb",
+              "leftValue": "={{ $json.Decision === 'Submit to HoD' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "74049865-496f-59b5-8427-f396383eb2c7",
+      "name": "Submit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Cancelled",
+        "completionMessage": "Nothing was saved or sent.",
+        "options": {}
+      },
+      "id": "68184825-52ac-5e92-bfd6-689a2e88ea66",
+      "name": "Cancelled",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        4560,
+        0
+      ],
+      "webhookId": "68184825-52ac-5e92-bfd6-689a2e88ea66"
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\n// Template v1: layout in code, AI text only in cells. TODO(VIIT): real lecture-material template.\nconst U = $('Pick unit').first().json; const F = $('Final checks').first().json; const cfg = $('Get config').first().json.cfg;\nconst md = s => esc(s).replace(/\\*\\*(.+?)\\*\\*/g, '<b>$1</b>').split(/\\n{2,}/).map(b => {\n  const lines = b.split('\\n');\n  return lines.every(l => /^\\s*[-*] /.test(l)) ? '<ul>' + lines.map(l => '<li>' + l.replace(/^\\s*[-*] /, '') + '</li>').join('') + '</ul>' : '<p>' + lines.join('<br>') + '</p>';\n}).join('');\nconst td = 'style=\"border:1px solid #444;padding:4px\"';\nconst html = `<html><body style=\"font-family:Arial;font-size:11pt\">\n<h2>${esc(cfg.institution)}</h2><h3>${esc(U.course_code)} Unit ${U.unit_no}: ${esc(U.unit_title)} (${esc(U.co)})</h3>\n<p>Quiz id ${esc(U.quiz_id)} | Faculty ${esc(U.faculty_email)} | Template v1</p>\n<h3>1. Lecture notes</h3>${F.ctx.notes.map(s => `<h4>${esc(s.heading)}</h4>${md(s.body)}<p><i>Sources: ${(s.cited_chunks || []).map(esc).join(', ')}</i></p>`).join('')}\n<h3>2. Slide outline</h3><ol>${F.ctx.slides.map(s => `<li><b>${esc(s.title)}</b><ul>${(s.bullets || []).map(b => '<li>' + esc(b) + '</li>').join('')}</ul></li>`).join('')}</ol>\n<h3>3. Practice questions</h3><p><i>Answers are in the separate answer key (faculty and HoD only).</i></p><ol>${F.valid.map(q => `<li>${esc(q.question)}<br>${q.options.map(esc).join(' | ')}</li>`).join('')}</ol>\n<h3>4. Sources</h3><ul>${F.ctx.chunks.map(c => `<li>${esc(c.id)}: ${esc(c.heading)} (data/sources/unit${U.unit_no}.md)</li>`).join('')}</ul>\n${F.dropped.length ? `<p>Dropped after 2 repair rounds: slots ${F.dropped.map(d => d.slot).join(', ')}</p>` : ''}\n</body></html>`;\nconst meta = { name: U.quiz_id + ' Lecture Material (DRAFT)', mimeType: 'application/vnd.google-apps.document', parents: [cfg.folder_drafts] };\nconst B = 'viit_boundary_7f3a';\nconst mp = (m, h) => `--${B}\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n${JSON.stringify(m)}\\r\\n--${B}\\r\\nContent-Type: text/html; charset=UTF-8\\r\\n\\r\\n${h}\\r\\n--${B}--`;\n// Answer key: its own Doc, not shared (faculty + HoD only). Notes Doc and Form carry no answers.\nconst key = `<html><body style=\"font-family:Arial;font-size:11pt\"><h2>${esc(U.quiz_id)} ANSWER KEY (faculty and HoD only, do not share)</h2>\n<table style=\"border-collapse:collapse;width:100%\"><tr><th ${td}>#</th><th ${td}>Question</th><th ${td}>Answer</th><th ${td}>Source evidence</th></tr>\n${F.valid.map((q, i) => `<tr><td ${td}>${i + 1}</td><td ${td}>${esc(q.question)}</td><td ${td}><b>${esc(q.answer)}</b></td><td ${td}>${esc(q.source_chunk_id)}: \"${esc(q.evidence)}\"</td></tr>`).join('')}</table></body></html>`;\nconst keyMeta = { name: U.quiz_id + ' Answer Key (faculty+HoD only)', mimeType: 'application/vnd.google-apps.document', parents: [cfg.folder_drafts], copyRequiresWriterPermission: true, writersCanShare: false };\nif (/answer key<\\/h3>|&#10004;/i.test(html)) throw new Error('answer marker found in notes Doc');\nreturn [{ json: { multipart: mp(meta, html), key_multipart: mp(keyMeta, key) } }];"
+      },
+      "id": "584bf6fb-54cd-55ba-b5f6-9468ecf598f7",
+      "name": "Render notes doc",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4800,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "multipart/related; boundary=viit_boundary_7f3a",
+        "body": "={{ $json.multipart }}"
+      },
+      "id": "ab1a1158-df6e-55a8-990d-03e172a9bae0",
+      "name": "Create Google Doc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5040,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "multipart/related; boundary=viit_boundary_7f3a",
+        "body": "={{ $('Render notes doc').first().json.key_multipart }}"
+      },
+      "id": "1fc2f8e7-3053-564f-8630-3771223dd7c6",
+      "name": "Create answer key Doc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5280,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/quizzes!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Pick unit').first().json.quiz_id, $('Pick unit').first().json.course_code, $('Pick unit').first().json.unit_no, 'SUBMITTED', new Date().toISOString(), $('Create Google Doc').first().json.webViewLink, '', $('Final checks').first().json.valid.length, 'answer key: ' + $('Create answer key Doc').first().json.webViewLink ]] }) }}"
+      },
+      "id": "84dca454-7e23-5b40-ba27-bdbd699e0902",
+      "name": "Save quiz (SUBMITTED)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5520,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Submitted to HoD",
+        "completionMessage": "={{ 'Checks passed. ' + $('Pick unit').first().json.quiz_id + ' was sent to the HoD. Draft: ' + $('Create Google Doc').first().json.webViewLink }}",
+        "options": {}
+      },
+      "id": "6f9f974a-516b-5e16-825e-15ae3a4468b0",
+      "name": "Submitted",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        5760,
+        0
+      ],
+      "webhookId": "6f9f974a-516b-5e16-825e-15ae3a4468b0"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { p: { \"Approval label\": { label: String((U => 'Lecture material + quiz — ' + U.course_code + ' unit ' + U.unit_no + ' — ' + U.quiz_id + ' — ' + U.faculty_email)($('Pick unit').first().json)) }, \"Get config\": (o => ({cfg: o.cfg, db_id: o.db_id}))($('Get config').first().json), \"Pick unit\": (o => ({course_code: o.course_code, faculty_email: o.faculty_email, quiz_id: o.quiz_id, unit_no: o.unit_no, unit_title: o.unit_title}))($('Pick unit').first().json), \"Final checks\": (o => ({valid: o.valid}))($('Final checks').first().json), \"Create Google Doc\": (o => ({id: o.id, webViewLink: o.webViewLink}))($('Create Google Doc').first().json), \"Create answer key Doc\": (o => ({webViewLink: o.webViewLink}))($('Create answer key Doc').first().json) } } }];"
+      },
+      "id": "5fb4c527-89d6-545d-a8a9-59d3e997fea8",
+      "name": "HoD payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "m3approval000000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "dac2ed12-5d74-5743-a14f-607e0a86cda3",
+      "name": "Send to HoD (async)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        8880,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Faculty: start lecture material": {
+      "main": [
+        [
+          {
+            "node": "Read input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read input": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Load syllabus",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load syllabus": {
+      "main": [
+        [
+          {
+            "node": "Pick unit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick unit": {
+      "main": [
+        [
+          {
+            "node": "Read unit notes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read unit notes": {
+      "main": [
+        [
+          {
+            "node": "Extract text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract text": {
+      "main": [
+        [
+          {
+            "node": "Retrieve chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve chunks": {
+      "main": [
+        [
+          {
+            "node": "Material call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Material call": {
+      "main": [
+        [
+          {
+            "node": "LLM: draft material",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: draft material": {
+      "main": [
+        [
+          {
+            "node": "Check material",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check material": {
+      "main": [
+        [
+          {
+            "node": "Needs repair?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs repair?": {
+      "main": [
+        [
+          {
+            "node": "Repair call",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Final checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Repair call": {
+      "main": [
+        [
+          {
+            "node": "LLM: repair material",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: repair material": {
+      "main": [
+        [
+          {
+            "node": "Check material",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final checks": {
+      "main": [
+        [
+          {
+            "node": "Enough valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enough valid?": {
+      "main": [
+        [
+          {
+            "node": "Review material",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stopped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review material": {
+      "main": [
+        [
+          {
+            "node": "Submit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit?": {
+      "main": [
+        [
+          {
+            "node": "Render notes doc",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cancelled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render notes doc": {
+      "main": [
+        [
+          {
+            "node": "Create Google Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Google Doc": {
+      "main": [
+        [
+          {
+            "node": "Create answer key Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create answer key Doc": {
+      "main": [
+        [
+          {
+            "node": "Save quiz (SUBMITTED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save quiz (SUBMITTED)": {
+      "main": [
+        [
+          {
+            "node": "HoD payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HoD payload": {
+      "main": [
+        [
+          {
+            "node": "Send to HoD (async)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to HoD (async)": {
+      "main": [
+        [
+          {
+            "node": "Submitted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "6acd0592-bbbb-44f7-9fac-c03fbbe1ce05",
+  "activeVersionId": "6acd0592-bbbb-44f7-9fac-c03fbbe1ce05",
+  "versionCounter": 3,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

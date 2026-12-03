@@ -1,0 +1,856 @@
+{
+  "id": "viitS2docgen0000",
+  "name": "S2b Lesson plan Doc generation (idempotent, retryable)",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "7d37b78a-b071-59ec-b43d-6a2c09762049",
+      "name": "From S2",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        -160
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "4b425f6b-7202-501d-ba01-dc99c9cdb904",
+      "name": "Retry Doc generation",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "eafcdcdd-9f6a-5963-85bb-d437f5a7aadd",
+              "name": "plan_id",
+              "type": "string",
+              "value": "SET_PLAN_ID"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f8ed88a4-a133-5da3-82da-5ca28e51fed0",
+      "name": "Retry input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "37614f7d-7648-5c82-a09a-08e228e55ab4",
+              "name": "plan_id",
+              "type": "string",
+              "value": "={{ String($json.plan_id || '').trim() }}"
+            },
+            {
+              "id": "5fdfedae-303b-516e-affa-3b8187be26f0",
+              "name": "source",
+              "type": "string",
+              "value": "={{ $('From S2').isExecuted ? 'S2 after HoD approval' : 'manual retry' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "950ac101-ff4b-517e-9f32-ef138d11f9e0",
+      "name": "Request",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "d57b7c7b-e8a2-5c86-a7b2-4ae84e083395",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.db_id }}/values:batchGet?ranges=s2_lesson_plans&ranges=s2_sessions&ranges=syllabus_extractions&ranges=courses&ranges=approvals",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "253e0b0c-00f0-5c1c-9a70-4d95b3631442",
+      "name": "Read plan data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\n// Only an HoD-approved plan whose Doc is missing may generate one. No new HoD decision needed.\nconst R = $('Request').first().json; const T = tables($json); const cfg = $('Get config').first().json.cfg;\nconst rows = T.s2_lesson_plans.filter(r => r.plan_id === R.plan_id);\nconst last = rows[rows.length - 1];\nif (!last) return [{ json: { action: 'refuse', reason: 'unknown plan id', plan_id: R.plan_id } }];\nconst base = { plan_id: last.plan_id, version: last.version, extraction_id: last.extraction_id, course_code: last.course_code,\n  faculty_email: last.faculty_email, unit_co_source: last.unit_co_source };\nif (last.status === 'APPROVED' && last.doc_url) return [{ json: { ...base, action: 'done', doc_url: last.doc_url } }];\nif (!['HOD_APPROVED', 'DOC_FAILED'].includes(last.status))\n  return [{ json: { ...base, action: 'refuse', reason: `plan status is ${last.status}, not HOD_APPROVED or DOC_FAILED` } }];\nconst ok = T.approvals.some(a => a.item_type === 'lesson_plan_s2' && a.item_id === R.plan_id && a.decision === 'APPROVED');\nif (!ok) return [{ json: { ...base, action: 'refuse', reason: 'no HoD APPROVED record in approvals' } }];\nconst X = T.syllabus_extractions.find(x => x.extraction_id === last.extraction_id) || {};\nconst course = T.courses.find(c => c.course_code === last.course_code) || {};\nconst S = T.s2_sessions.filter(s => s.plan_id === R.plan_id).sort((a, b) => Number(a.session_no) - Number(b.session_no));\nif (!S.length) return [{ json: { ...base, action: 'refuse', reason: 'no sessions saved for this plan' } }];\nconst cos = X.course_outcomes_json ? JSON.parse(X.course_outcomes_json) : [];\n// Template (layout in code). TODO(VIIT): real lesson-plan template.\nconst th = 'style=\"border:1px solid #444;padding:4px;background:#eee\"', td = 'style=\"border:1px solid #444;padding:4px\"';\nconst tbl = (h, rr) => `<table style=\"border-collapse:collapse;width:100%\"><tr>${h.map(x => `<th ${th}>${esc(x)}</th>`).join('')}</tr>${rr.map(r => `<tr>${r.map(x => `<td ${td}>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;\nconst appr = T.approvals.filter(a => a.item_id === R.plan_id && a.decision === 'APPROVED').pop();\nconst html = `<html><body style=\"font-family:Arial;font-size:10pt\"><h2 style=\"text-align:center\">${esc(cfg.institution)}</h2>\n<h3 style=\"text-align:center\">Lesson Plan ${esc(last.plan_id)} (APPROVED)</h3>\n${tbl(['Course', 'Department', 'Semester', 'Faculty', 'Unit-CO source', 'Version'], [[last.course_code + ' ' + (X.course_name || ''), X.department || 'not printed in syllabus', X.semester || 'not printed in syllabus', last.faculty_email, last.unit_co_source, 'v' + last.version]])}\n<h3>Course outcomes</h3>${tbl(['CO', 'Statement'], cos.map(c => [c.co_id, c.statement]))}\n<h3>Session plan (${S.length} sessions on ${esc(course.class_days || '')} teaching days)</h3>\n${tbl(['S.No', 'Date', 'Unit', 'Topic', 'CO', 'Objective', 'Methodology', 'Activity', 'Assessment'], S.map(r => [r.session_no, r.date, r.unit_no, r.topic, r.co, r.objective, r.methodology, r.activity, r.assessment]))}\n<p>Faculty: ${esc(last.faculty_email)} | HoD decision: Approve (${esc(appr && appr.ts)}) | Source extraction ${esc(last.extraction_id)}</p></body></html>`;\nconst meta = { name: last.plan_id + ' Lesson Plan (APPROVED)', mimeType: 'application/vnd.google-apps.document',\n  parents: [cfg.folder_released], appProperties: { viit_plan_id: last.plan_id, viit_kind: 's2_lesson_plan' } };\nconst B = 'viit_s2doc_boundary';\nreturn [{ json: { ...base, action: 'generate', multipart: `--${B}\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n${JSON.stringify(meta)}\\r\\n--${B}\\r\\nContent-Type: text/html; charset=UTF-8\\r\\n\\r\\n${html}\\r\\n--${B}--`,\n  q: `appProperties has { key='viit_plan_id' and value='${last.plan_id}' } and trashed=false` } }];"
+      },
+      "id": "9d7d04db-d93a-530b-b964-f3d6855b0f8a",
+      "name": "State check (code)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "0763a93a-39e9-5681-ad57-5f032897212b",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "generate",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "generate"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "2a1f5b35-1957-553e-9167-c5d62f33bebb",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "done",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "done"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "3fef09d0-144c-54e6-858e-319d2c4e56df",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "refuse",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "refuse"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "01b5bb31-ff04-5113-b9d2-f9d1651e3c2f",
+      "name": "Route",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent($('State check (code)').first().json.q) }}&fields=files(id,webViewLink)",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api"
+      },
+      "id": "d5125663-947c-5b15-961e-6b76852cfd73",
+      "name": "Find existing Doc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "580e0dd4-0c68-57aa-ab44-e79508345a45",
+              "leftValue": "={{ ($json.files || []).length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "d600598f-0d88-575a-b607-a21a35faa5a8",
+      "name": "Doc exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "multipart/related; boundary=viit_s2doc_boundary",
+        "body": "={{ $('State check (code)').first().json.multipart }}"
+      },
+      "id": "07a9373f-23fd-5e80-9504-76ddf25238af",
+      "name": "Create Doc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent($('State check (code)').first().json.q) }}&fields=files(id,webViewLink)",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api"
+      },
+      "id": "5c83bebf-a92b-532d-890a-274891a55f36",
+      "name": "Find after error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2400,
+        260
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4f5698c7-b8aa-51e2-a72f-1de6f48ccdb3",
+              "leftValue": "={{ ($json.files || []).length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "52293244-cbd1-52f8-ace9-25f18f0b9489",
+      "name": "Created despite error?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2640,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "961bc6ca-6c42-5307-bdfc-1c223c3dd997",
+              "name": "doc_url",
+              "type": "string",
+              "value": "={{ $json.webViewLink || (($json.files || [])[0] || {}).webViewLink }}"
+            },
+            {
+              "id": "89c4316e-98d6-530e-9815-7a7459ffd7b5",
+              "name": "how",
+              "type": "string",
+              "value": "={{ $json.webViewLink ? 'DOC_CREATED' : ($('Find after error').isExecuted ? 'DOC_RECOVERED' : 'DOC_REUSED') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a3e7741d-b798-5f59-bed6-dcda2abcf081",
+      "name": "Doc result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_lesson_plans!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('State check (code)').first().json.plan_id, $('State check (code)').first().json.version, new Date().toISOString(), $('State check (code)').first().json.extraction_id, $('State check (code)').first().json.course_code, $('State check (code)').first().json.faculty_email, 'APPROVED', $('State check (code)').first().json.unit_co_source, $('Doc result').first().json.doc_url, $('Doc result').first().json.how + ' (' + $('Request').first().json.source + ')', $execution.id ]] }) }}"
+      },
+      "id": "00f513e1-f14a-52bb-b5f4-57e99e1bbda9",
+      "name": "Plan APPROVED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3120,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('State check (code)').first().json.extraction_id || '', $('Request').first().json.plan_id, $('State check (code)').first().json.faculty_email || '', $('Doc result').first().json.how, $('Doc result').first().json.doc_url ]] }) }}"
+      },
+      "id": "df70156c-8623-589d-9c7b-77f12fcbad1b",
+      "name": "Log doc outcome",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3360,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_lesson_plans!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('State check (code)').first().json.plan_id, $('State check (code)').first().json.version, new Date().toISOString(), $('State check (code)').first().json.extraction_id, $('State check (code)').first().json.course_code, $('State check (code)').first().json.faculty_email, 'DOC_FAILED', $('State check (code)').first().json.unit_co_source, '', 'Doc creation failed; HoD approval kept; retry with S2b', $execution.id ]] }) }}"
+      },
+      "id": "1f26cdc7-75b4-5e1a-9dab-38ad11d8375f",
+      "name": "Plan DOC_FAILED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3600,
+        420
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('State check (code)').first().json.extraction_id || '', $('Request').first().json.plan_id, $('State check (code)').first().json.faculty_email || '', 'DOC_FAILED', (() => { try { return String((($('Create Doc').first().json || {}).error || {}).message || 'Doc creation failed or response lost; no Doc found for this plan'); } catch (e) { return 'Doc creation failed or response lost; no Doc found for this plan'; } })().slice(0, 200) ]] }) }}"
+      },
+      "id": "a40386bc-8b01-5c60-8fcb-04c65057861a",
+      "name": "Log DOC_FAILED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3840,
+        420
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('State check (code)').first().json.extraction_id || '', $('Request').first().json.plan_id, $('State check (code)').first().json.faculty_email || '', 'DOC_ALREADY_EXISTS', $('State check (code)').first().json.doc_url ]] }) }}"
+      },
+      "id": "665feb79-f41f-5983-b3f7-d0c9ae229abb",
+      "name": "Log already done",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4080,
+        260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $('State check (code)').first().json.extraction_id || '', $('Request').first().json.plan_id, $('State check (code)').first().json.faculty_email || '', 'DOC_RETRY_REFUSED', $('State check (code)').first().json.reason ]] }) }}"
+      },
+      "id": "a0b00a69-9c6b-5641-bc57-20e04b770994",
+      "name": "Log refused",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4320,
+        420
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $('State check (code)').first().json;\nconst r = $('Doc result').isExecuted ? { status: 'APPROVED', how: $('Doc result').first().json.how, doc_url: $('Doc result').first().json.doc_url }\n  : $('Plan DOC_FAILED').isExecuted ? { status: 'DOC_FAILED' }\n  : s.action === 'done' ? { status: 'APPROVED', how: 'DOC_ALREADY_EXISTS', doc_url: s.doc_url }\n  : { status: 'REFUSED', reason: s.reason };\nreturn [{ json: { plan_id: $('Request').first().json.plan_id, ...r, result: JSON.stringify(r) } }];"
+      },
+      "id": "32f8b1f7-3587-5654-8584-7bb2282e3382",
+      "name": "Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4560,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "From S2": {
+      "main": [
+        [
+          {
+            "node": "Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry Doc generation": {
+      "main": [
+        [
+          {
+            "node": "Retry input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry input": {
+      "main": [
+        [
+          {
+            "node": "Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Read plan data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read plan data": {
+      "main": [
+        [
+          {
+            "node": "State check (code)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "State check (code)": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
+            "node": "Find existing Doc",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log already done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find existing Doc": {
+      "main": [
+        [
+          {
+            "node": "Doc exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Doc exists?": {
+      "main": [
+        [
+          {
+            "node": "Doc result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Doc": {
+      "main": [
+        [
+          {
+            "node": "Doc result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Find after error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find after error": {
+      "main": [
+        [
+          {
+            "node": "Created despite error?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Created despite error?": {
+      "main": [
+        [
+          {
+            "node": "Doc result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Plan DOC_FAILED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Doc result": {
+      "main": [
+        [
+          {
+            "node": "Plan APPROVED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan APPROVED": {
+      "main": [
+        [
+          {
+            "node": "Log doc outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log doc outcome": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan DOC_FAILED": {
+      "main": [
+        [
+          {
+            "node": "Log DOC_FAILED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log DOC_FAILED": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log already done": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log refused": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

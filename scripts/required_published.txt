@@ -1,0 +1,13 @@
+# Workflows that must stay PUBLISHED (sub-workflows are only callable when published; S2c is scheduled).
+# One id per line; checked by scripts/safe_import.sh after every import.
+viit01config0000
+viit02llmcall000
+viit02bllmexam00
+viit03doccomment
+viit05hodform000
+viitS2docgen0000
+viitS2docretry00
+viit06agentchat0
+viit07agentstat0
+viit08agentlink0
+viit09agents1s20

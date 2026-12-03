@@ -1,0 +1,154 @@
+{
+  "updatedAt": "2026-12-01T11:36:28.199Z",
+  "createdAt": "2026-12-01T11:36:28.199Z",
+  "id": "viit95folders000",
+  "name": "95 Util: list Drive folders (test only)",
+  "description": null,
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a2cd1e44-de0e-5ae0-87b5-d6a205f69b9f",
+      "name": "Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "30dbc4a3-31b5-57c4-bb7f-2d5ccb03e1e3",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const c=$json.cfg; return ['folder_drafts','folder_released','folder_papers','folder_lecture'].map(k=>({json:{k,id:c[k]}}));"
+      },
+      "id": "fade8d76-52f1-5ae8-8d63-f3be346bd4ec",
+      "name": "Folders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent(\"'\" + $json.id + \"' in parents and trashed=false\") }}&fields=files(name,mimeType,modifiedTime)&orderBy=modifiedTime desc&pageSize=8",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api"
+      },
+      "id": "2de8ff8c-9ef9-5566-9793-07e4186eead8",
+      "name": "List",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{listing: JSON.stringify($input.all().map((it,i)=>({folder: $('Folders').all()[i].json.k, files: (it.json.files||[]).map(f=>f.name)})))}}];"
+      },
+      "id": "357de99f-582b-51db-b8cf-dd08899c8ecf",
+      "name": "Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Folders": {
+      "main": [
+        [
+          {
+            "node": "List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List": {
+      "main": [
+        [
+          {
+            "node": "Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "0d6330ec-a115-42b7-bc5d-1ad804348809",
+  "activeVersionId": null,
+  "versionCounter": 1,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

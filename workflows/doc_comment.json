@@ -1,0 +1,205 @@
+{
+  "id": "viit03doccomment",
+  "name": "03 Add HoD comment to draft Doc (sub-workflow)",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "9e98be76-011f-534a-90e0-57fc926e009e",
+      "name": "Called by approval",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://docs.googleapis.com/v1/documents/{{ $json.doc_id }}",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api"
+      },
+      "id": "5be4aee0-cebc-5656-8dc0-5188a0a584e9",
+      "name": "Read Doc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "viitCredDocs0001",
+          "name": "VIIT Docs"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $('Called by approval').first().json; const doc = $json;\nconst content = (doc.body || {}).content || [];\nconst text = content.map(e => ((e.paragraph || {}).elements || []).map(x => (x.textRun || {}).content || '').join('')).join('');\nconst heading = 'Changes Requested by HoD';\nconst body = `Decision: ${p.decision}\\nReviewer: ${p.reviewer}\\nTimestamp: ${p.ts}\\nComment: ${p.comment}`;\nif (text.includes(`Timestamp: ${p.ts}`)) return [{ json: { skip: true, requests: [] } }];\nconst idx = content[content.length - 1].endIndex - 1;      // just before the final newline\nconst requests = [\n  { insertText: { location: { index: idx }, text: '\\n' + heading + '\\n' + body } },\n  { updateParagraphStyle: { range: { startIndex: idx + 1, endIndex: idx + 2 + heading.length },\n      paragraphStyle: { namedStyleType: 'HEADING_2' }, fields: 'namedStyleType' } },\n  { updateTextStyle: { range: { startIndex: idx + 1, endIndex: idx + 1 + heading.length },\n      textStyle: { bold: true, foregroundColor: { color: { rgbColor: { red: 0.75, green: 0, blue: 0 } } } },\n      fields: 'bold,foregroundColor' } } ];\nreturn [{ json: { skip: false, requests } }];"
+      },
+      "id": "86d62151-f6fe-5b33-ad85-e3e12c8b8113",
+      "name": "Build append",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b138c332-e8be-54f6-b75a-4f29033578c4",
+              "leftValue": "={{ $json.skip }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "38008610-1582-5c97-a376-987a8ec8c594",
+      "name": "Already there?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://docs.googleapis.com/v1/documents/{{ $('Called by approval').first().json.doc_id }}:batchUpdate",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: $json.requests }) }}"
+      },
+      "id": "9d9af3d1-aecd-5449-a6d3-71fc52b03fc8",
+      "name": "Append section",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "viitCredDocs0001",
+          "name": "VIIT Docs"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ok: true, appended: $('Build append').first().json.skip === false } }];"
+      },
+      "id": "6e3ddd73-ec02-5c0b-9942-843a66acd01a",
+      "name": "Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Called by approval": {
+      "main": [
+        [
+          {
+            "node": "Read Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Doc": {
+      "main": [
+        [
+          {
+            "node": "Build append",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build append": {
+      "main": [
+        [
+          {
+            "node": "Already there?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already there?": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append section",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append section": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

@@ -1,0 +1,358 @@
+{
+  "id": "viit00setup00000",
+  "name": "00 Setup (run once): Drive folders + Sheets DB",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "d68c19c2-fa9b-56eb-8437-70994735b306",
+      "name": "Run setup once",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent(\"name='VIIT Agent2 DB' and trashed=false and mimeType='application/vnd.google-apps.spreadsheet'\") }}&fields=files(id,name)",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api"
+      },
+      "id": "ca7a85fc-3dd0-5e18-9db9-db98dbfaaa85",
+      "name": "Already set up?",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "if (($json.files || []).length) throw new Error('VIIT Agent2 DB already exists (' + $json.files[0].id + '). Setup runs once only.');\nreturn [{ json: {} }];"
+      },
+      "id": "635fe567-9c12-5b97-8e47-ce4d93f7b4b5",
+      "name": "Stop if DB exists",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files?fields=id,name",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: \"VIIT Agent2 (no-code)\", mimeType: \"application/vnd.google-apps.folder\" }) }}"
+      },
+      "id": "46028546-6bd6-5257-8086-fca1bcdd1dce",
+      "name": "Create root folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const parent = $json.id;\nconst names = ['Drafts', 'Released (HoD approved)', 'Question Papers - RESTRICTED', 'Lecture Material'];\nreturn names.map(name => ({ json: { name, parent } }));"
+      },
+      "id": "6b65515b-86b5-5653-8279-6eb4a0a5f158",
+      "name": "Subfolders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files?fields=id,name",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.name, parents: [$json.parent], mimeType: \"application/vnd.google-apps.folder\", description: $json.name.includes(\"RESTRICTED\") ? \"Question papers only. Do not share this folder.\" : \"\" }) }}"
+      },
+      "id": "b505cb4d-7672-55db-b7ea-d05655a8bde6",
+      "name": "Create subfolder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const SEED = {\"config\": [[\"key\", \"value\", \"note\"], [\"hod_email\", \"hod@example.edu\", \"HoD approval mails go here (demo: your own address)\"], [\"hod_name\", \"Dr. Synthetic HoD\", \"synthetic\"], [\"department\", \"CSE\", \"synthetic\"], [\"academic_year\", \"2026-27\", \"synthetic\"], [\"institution\", \"VIIT (synthetic demo data)\", \"TODO(VIIT): real header text\"], [\"gemini_model_primary\", \"gemini-3.5-flash-lite\", \"free tier\"], [\"gemini_model_secondary\", \"gemini-3.1-flash-lite\", \"free tier, separate quota\"], [\"groq_model\", \"openai/gpt-oss-120b\", \"fallback\"], [\"demo_allow_self_approval\", \"FALSE\", \"TRUE only for a one-person demo\"]], \"courses\": [[\"course_code\", \"course_name\", \"department\", \"semester\", \"section\", \"faculty_name\", \"faculty_email\", \"lecture_hours\", \"credits\", \"class_days\"], [\"SYN-CS301\", \"Data Structures (synthetic)\", \"CSE\", \"III\", \"A\", \"Synthetic Faculty\", \"faculty@example.edu\", 45, 3, \"Mon,Tue,Wed,Fri\"], [\"TST101\", \"Data Structures (Synthetic)\", \"CSE\", \"III\", \"B\", \"Synthetic Faculty\", \"faculty@example.edu\", 45, 3, \"Mon,Tue,Thu,Fri\"]], \"syllabus\": [[\"course_code\", \"unit_no\", \"unit_title\", \"topic_no\", \"topic\", \"hours\", \"co\"], [\"SYN-CS301\", 1, \"Introduction, Arrays and Linked Lists\", 1, \"Algorithm analysis and asymptotic notation\", 2, \"CO1\"], [\"SYN-CS301\", 1, \"Introduction, Arrays and Linked Lists\", 2, \"Arrays as an ADT\", 1, \"CO1\"], [\"SYN-CS301\", 1, \"Introduction, Arrays and Linked Lists\", 3, \"Singly linked lists: insert, delete, search\", 3, \"CO1\"], [\"SYN-CS301\", 1, \"Introduction, Arrays and Linked Lists\", 4, \"Doubly and circular linked lists\", 2, \"CO1\"], [\"SYN-CS301\", 1, \"Introduction, Arrays and Linked Lists\", 5, \"Applications: polynomial addition\", 1, \"CO1\"], [\"SYN-CS301\", 2, \"Stacks and Queues\", 1, \"Stack ADT: array and linked implementations\", 2, \"CO2\"], [\"SYN-CS301\", 2, \"Stacks and Queues\", 2, \"Infix to postfix conversion\", 2, \"CO2\"], [\"SYN-CS301\", 2, \"Stacks and Queues\", 3, \"Postfix evaluation\", 1, \"CO2\"], [\"SYN-CS301\", 2, \"Stacks and Queues\", 4, \"Queue ADT and circular queue\", 2, \"CO2\"], [\"SYN-CS301\", 2, \"Stacks and Queues\", 5, \"Deque and priority queue\", 2, \"CO2\"], [\"SYN-CS301\", 3, \"Trees\", 1, \"Tree terminology and binary trees\", 1, \"CO3\"], [\"SYN-CS301\", 3, \"Trees\", 2, \"Binary tree traversals\", 2, \"CO3\"], [\"SYN-CS301\", 3, \"Trees\", 3, \"Binary search tree operations\", 2, \"CO3\"], [\"SYN-CS301\", 3, \"Trees\", 4, \"AVL trees and rotations\", 2, \"CO3\"], [\"SYN-CS301\", 3, \"Trees\", 5, \"Binary heaps\", 2, \"CO3\"], [\"SYN-CS301\", 4, \"Graphs\", 1, \"Graph terminology and representations\", 1, \"CO4\"], [\"SYN-CS301\", 4, \"Graphs\", 2, \"Breadth-first search\", 2, \"CO4\"], [\"SYN-CS301\", 4, \"Graphs\", 3, \"Depth-first search\", 2, \"CO4\"], [\"SYN-CS301\", 4, \"Graphs\", 4, \"Minimum spanning trees: Prim and Kruskal\", 2, \"CO4\"], [\"SYN-CS301\", 4, \"Graphs\", 5, \"Dijkstra shortest path\", 2, \"CO4\"], [\"SYN-CS301\", 5, \"Searching, Sorting and Hashing\", 1, \"Linear and binary search\", 1, \"CO5\"], [\"SYN-CS301\", 5, \"Searching, Sorting and Hashing\", 2, \"Elementary sorts: bubble, selection, insertion\", 2, \"CO5\"], [\"SYN-CS301\", 5, \"Searching, Sorting and Hashing\", 3, \"Merge sort and quick sort\", 3, \"CO5\"], [\"SYN-CS301\", 5, \"Searching, Sorting and Hashing\", 4, \"Heap sort\", 1, \"CO5\"], [\"SYN-CS301\", 5, \"Searching, Sorting and Hashing\", 5, \"Hashing and collision resolution\", 2, \"CO5\"]], \"course_outcomes\": [[\"course_code\", \"co_id\", \"statement\", \"bloom\"], [\"SYN-CS301\", \"CO1\", \"Analyse algorithm complexity and implement linked lists\", \"L3\"], [\"SYN-CS301\", \"CO2\", \"Apply stacks and queues to expression and scheduling problems\", \"L3\"], [\"SYN-CS301\", \"CO3\", \"Construct and traverse binary trees, BSTs, AVL trees and heaps\", \"L3\"], [\"SYN-CS301\", \"CO4\", \"Apply graph traversal, MST and shortest-path algorithms\", \"L3\"], [\"SYN-CS301\", \"CO5\", \"Compare searching, sorting and hashing techniques\", \"L4\"]], \"program_outcomes\": [[\"po_id\", \"statement\"], [\"PO1\", \"Engineering knowledge\"], [\"PO2\", \"Problem analysis\"], [\"PO3\", \"Design of solutions\"], [\"PO4\", \"Investigation of complex problems\"], [\"PO5\", \"Modern tool usage\"], [\"PO6\", \"Engineer and society\"], [\"PO7\", \"Environment and sustainability\"], [\"PO8\", \"Ethics\"], [\"PO9\", \"Individual and team work\"], [\"PO10\", \"Communication\"], [\"PO11\", \"Project management and finance\"], [\"PO12\", \"Life-long learning\"]], \"calendar\": [[\"date\", \"day\", \"type\", \"note\"], [\"2027-01-04\", \"Mon\", \"teaching\", \"\"], [\"2027-01-05\", \"Tue\", \"teaching\", \"\"], [\"2027-01-06\", \"Wed\", \"teaching\", \"\"], [\"2027-01-07\", \"Thu\", \"teaching\", \"\"], [\"2027-01-08\", \"Fri\", \"teaching\", \"\"], [\"2027-01-09\", \"Sat\", \"teaching\", \"\"], [\"2027-01-11\", \"Mon\", \"teaching\", \"\"], [\"2027-01-12\", \"Tue\", \"teaching\", \"\"], [\"2027-01-13\", \"Wed\", \"teaching\", \"\"], [\"2027-01-14\", \"Thu\", \"holiday\", \"Holiday (synthetic)\"], [\"2027-01-15\", \"Fri\", \"holiday\", \"Holiday (synthetic)\"], [\"2027-01-16\", \"Sat\", \"teaching\", \"\"], [\"2027-01-18\", \"Mon\", \"teaching\", \"\"], [\"2027-01-19\", \"Tue\", \"teaching\", \"\"], [\"2027-01-20\", \"Wed\", \"teaching\", \"\"], [\"2027-01-21\", \"Thu\", \"teaching\", \"\"], [\"2027-01-22\", \"Fri\", \"teaching\", \"\"], [\"2027-01-23\", \"Sat\", \"teaching\", \"\"], [\"2027-01-25\", \"Mon\", \"teaching\", \"\"], [\"2027-01-26\", \"Tue\", \"holiday\", \"Republic Day\"], [\"2027-01-27\", \"Wed\", \"teaching\", \"\"], [\"2027-01-28\", \"Thu\", \"teaching\", \"\"], [\"2027-01-29\", \"Fri\", \"teaching\", \"\"], [\"2027-01-30\", \"Sat\", \"teaching\", \"\"], [\"2027-02-01\", \"Mon\", \"teaching\", \"\"], [\"2027-02-02\", \"Tue\", \"teaching\", \"\"], [\"2027-02-03\", \"Wed\", \"teaching\", \"\"], [\"2027-02-04\", \"Thu\", \"teaching\", \"\"], [\"2027-02-05\", \"Fri\", \"teaching\", \"\"], [\"2027-02-06\", \"Sat\", \"teaching\", \"\"], [\"2027-02-08\", \"Mon\", \"teaching\", \"\"], [\"2027-02-09\", \"Tue\", \"teaching\", \"\"], [\"2027-02-10\", \"Wed\", \"teaching\", \"\"], [\"2027-02-11\", \"Thu\", \"teaching\", \"\"], [\"2027-02-12\", \"Fri\", \"teaching\", \"\"], [\"2027-02-13\", \"Sat\", \"teaching\", \"\"], [\"2027-02-15\", \"Mon\", \"teaching\", \"\"], [\"2027-02-16\", \"Tue\", \"teaching\", \"\"], [\"2027-02-17\", \"Wed\", \"teaching\", \"\"], [\"2027-02-18\", \"Thu\", \"teaching\", \"\"], [\"2027-02-19\", \"Fri\", \"teaching\", \"\"], [\"2027-02-20\", \"Sat\", \"teaching\", \"\"], [\"2027-02-22\", \"Mon\", \"exam\", \"Mid-1 (synthetic)\"], [\"2027-02-23\", \"Tue\", \"exam\", \"Mid-1 (synthetic)\"], [\"2027-02-24\", \"Wed\", \"exam\", \"Mid-1 (synthetic)\"], [\"2027-02-25\", \"Thu\", \"exam\", \"Mid-1 (synthetic)\"], [\"2027-02-26\", \"Fri\", \"exam\", \"Mid-1 (synthetic)\"], [\"2027-02-27\", \"Sat\", \"teaching\", \"\"], [\"2027-03-01\", \"Mon\", \"teaching\", \"\"], [\"2027-03-02\", \"Tue\", \"teaching\", \"\"], [\"2027-03-03\", \"Wed\", \"teaching\", \"\"], [\"2027-03-04\", \"Thu\", \"teaching\", \"\"], [\"2027-03-05\", \"Fri\", \"teaching\", \"\"], [\"2027-03-06\", \"Sat\", \"teaching\", \"\"], [\"2027-03-08\", \"Mon\", \"holiday\", \"Holiday (synthetic)\"], [\"2027-03-09\", \"Tue\", \"teaching\", \"\"], [\"2027-03-10\", \"Wed\", \"teaching\", \"\"], [\"2027-03-11\", \"Thu\", \"teaching\", \"\"], [\"2027-03-12\", \"Fri\", \"teaching\", \"\"], [\"2027-03-13\", \"Sat\", \"teaching\", \"\"], [\"2027-03-15\", \"Mon\", \"teaching\", \"\"], [\"2027-03-16\", \"Tue\", \"teaching\", \"\"], [\"2027-03-17\", \"Wed\", \"teaching\", \"\"], [\"2027-03-18\", \"Thu\", \"teaching\", \"\"], [\"2027-03-19\", \"Fri\", \"teaching\", \"\"], [\"2027-03-20\", \"Sat\", \"teaching\", \"\"], [\"2027-03-22\", \"Mon\", \"holiday\", \"Holiday (synthetic)\"], [\"2027-03-23\", \"Tue\", \"teaching\", \"\"], [\"2027-03-24\", \"Wed\", \"teaching\", \"\"], [\"2027-03-25\", \"Thu\", \"teaching\", \"\"], [\"2027-03-26\", \"Fri\", \"teaching\", \"\"], [\"2027-03-27\", \"Sat\", \"teaching\", \"\"], [\"2027-03-29\", \"Mon\", \"teaching\", \"\"], [\"2027-03-30\", \"Tue\", \"teaching\", \"\"], [\"2027-03-31\", \"Wed\", \"teaching\", \"\"], [\"2027-04-01\", \"Thu\", \"teaching\", \"\"], [\"2027-04-02\", \"Fri\", \"teaching\", \"\"], [\"2027-04-03\", \"Sat\", \"teaching\", \"\"], [\"2027-04-05\", \"Mon\", \"teaching\", \"\"], [\"2027-04-06\", \"Tue\", \"teaching\", \"\"], [\"2027-04-07\", \"Wed\", \"teaching\", \"\"], [\"2027-04-08\", \"Thu\", \"teaching\", \"\"], [\"2027-04-09\", \"Fri\", \"teaching\", \"\"], [\"2027-04-10\", \"Sat\", \"teaching\", \"\"], [\"2027-04-12\", \"Mon\", \"teaching\", \"\"], [\"2027-04-13\", \"Tue\", \"teaching\", \"\"], [\"2027-04-14\", \"Wed\", \"teaching\", \"\"], [\"2027-04-15\", \"Thu\", \"teaching\", \"\"], [\"2027-04-16\", \"Fri\", \"teaching\", \"\"], [\"2027-04-17\", \"Sat\", \"teaching\", \"\"], [\"2027-04-19\", \"Mon\", \"exam\", \"Mid-2 (synthetic)\"], [\"2027-04-20\", \"Tue\", \"exam\", \"Mid-2 (synthetic)\"], [\"2027-04-21\", \"Wed\", \"exam\", \"Mid-2 (synthetic)\"], [\"2027-04-22\", \"Thu\", \"exam\", \"Mid-2 (synthetic)\"], [\"2027-04-23\", \"Fri\", \"exam\", \"Mid-2 (synthetic)\"]], \"blueprint\": [[\"part\", \"slot\", \"choice_group\", \"marks\", \"bloom\", \"co\", \"unit\"], [\"A\", \"A1\", \"\", 2, \"L1\", \"CO1\", 1], [\"A\", \"A2\", \"\", 2, \"L2\", \"CO1\", 1], [\"A\", \"A3\", \"\", 2, \"L1\", \"CO2\", 2], [\"A\", \"A4\", \"\", 2, \"L2\", \"CO2\", 2], [\"A\", \"A5\", \"\", 2, \"L1\", \"CO3\", 3], [\"A\", \"A6\", \"\", 2, \"L2\", \"CO3\", 3], [\"A\", \"A7\", \"\", 2, \"L1\", \"CO4\", 4], [\"A\", \"A8\", \"\", 2, \"L2\", \"CO4\", 4], [\"A\", \"A9\", \"\", 2, \"L1\", \"CO5\", 5], [\"A\", \"A10\", \"\", 2, \"L2\", \"CO5\", 5], [\"B\", \"B1a\", \"B1\", 10, \"L3\", \"CO1\", 1], [\"B\", \"B1b\", \"B1\", 10, \"L2\", \"CO1\", 1], [\"B\", \"B2a\", \"B2\", 10, \"L3\", \"CO2\", 2], [\"B\", \"B2b\", \"B2\", 10, \"L2\", \"CO2\", 2], [\"B\", \"B3a\", \"B3\", 10, \"L3\", \"CO3\", 3], [\"B\", \"B3b\", \"B3\", 10, \"L4\", \"CO3\", 3], [\"B\", \"B4a\", \"B4\", 10, \"L3\", \"CO4\", 4], [\"B\", \"B4b\", \"B4\", 10, \"L2\", \"CO4\", 4], [\"B\", \"B5a\", \"B5\", 10, \"L3\", \"CO5\", 5], [\"B\", \"B5b\", \"B5\", 10, \"L4\", \"CO5\", 5]], \"question_bank\": [[\"q_id\", \"course_code\", \"unit\", \"co\", \"bloom\", \"marks\", \"question\"], [\"QB-U1-01\", \"SYN-CS301\", 1, \"CO1\", \"L1\", 2, \"Define Big-O notation.\"], [\"QB-U1-02\", \"SYN-CS301\", 1, \"CO1\", \"L1\", 2, \"List the three fields of a node in a doubly linked list.\"], [\"QB-U1-03\", \"SYN-CS301\", 1, \"CO1\", \"L1\", 2, \"State the time complexity of accessing the i-th element of an array.\"], [\"QB-U1-04\", \"SYN-CS301\", 1, \"CO1\", \"L2\", 2, \"Explain why inserting at the head of a singly linked list takes O(1) time.\"], [\"QB-U1-05\", \"SYN-CS301\", 1, \"CO1\", \"L2\", 2, \"Differentiate between a singly linked list and a circular linked list.\"], [\"QB-U1-06\", \"SYN-CS301\", 1, \"CO1\", \"L2\", 2, \"Explain why array insertion in the middle costs O(n) in the worst case.\"], [\"QB-U1-07\", \"SYN-CS301\", 1, \"CO1\", \"L2\", 10, \"Explain Big-O, Big-Omega and Big-Theta notations with one example function for each, and describe how they differ in what they bound.\"], [\"QB-U1-08\", \"SYN-CS301\", 1, \"CO1\", \"L2\", 10, \"Explain the array ADT: its operations, how elements are stored in contiguous memory, how an address is computed from an index, and the cost of each operation.\"], [\"QB-U1-09\", \"SYN-CS301\", 1, \"CO1\", \"L3\", 10, \"Write algorithms to insert a node at a given position and to delete a node with a given key in a singly linked list. Trace both on the list 10 -> 20 -> 30 by inserting 25 at position 3 and then deleting 10.\"], [\"QB-U1-10\", \"SYN-CS301\", 1, \"CO1\", \"L3\", 10, \"Write an algorithm to insert and delete a node in a doubly linked list, and show the pointer changes when 15 is inserted between 10 and 20 in the list 10 <-> 20 <-> 30.\"], [\"QB-U1-11\", \"SYN-CS301\", 1, \"CO1\", \"L3\", 10, \"Represent the polynomials 5x^3 + 4x^2 + 2 and 3x^3 + 2x + 7 as linked lists and apply the polynomial addition algorithm step by step to obtain their sum.\"], [\"QB-U1-12\", \"SYN-CS301\", 1, \"CO1\", \"L4\", 10, \"Compare arrays, singly linked lists and doubly linked lists for access, insertion at the front, insertion at the end, deletion of a known node and memory use. Analyse which structure suits a music playlist with next and previous buttons, and justify your choice.\"], [\"QB-U2-01\", \"SYN-CS301\", 2, \"CO2\", \"L1\", 2, \"Define a stack and name its two primary operations.\"], [\"QB-U2-02\", \"SYN-CS301\", 2, \"CO2\", \"L1\", 2, \"State the condition for a circular queue of size n to be full.\"], [\"QB-U2-03\", \"SYN-CS301\", 2, \"CO2\", \"L1\", 2, \"What is a deque?\"], [\"QB-U2-04\", \"SYN-CS301\", 2, \"CO2\", \"L2\", 2, \"Explain why a circular queue avoids the wasted space problem of a linear array queue.\"], [\"QB-U2-05\", \"SYN-CS301\", 2, \"CO2\", \"L2\", 2, \"Explain why postfix expressions do not need parentheses.\"], [\"QB-U2-06\", \"SYN-CS301\", 2, \"CO2\", \"L2\", 2, \"Distinguish between a queue and a priority queue.\"], [\"QB-U2-07\", \"SYN-CS301\", 2, \"CO2\", \"L2\", 10, \"Explain the stack ADT and describe its array and linked list implementations, including how overflow and underflow are detected in each.\"], [\"QB-U2-08\", \"SYN-CS301\", 2, \"CO2\", \"L3\", 10, \"Convert the infix expression A + B * (C - D) / E into postfix using a stack. Show the stack contents and output after each symbol.\"], [\"QB-U2-09\", \"SYN-CS301\", 2, \"CO2\", \"L3\", 10, \"Evaluate the postfix expression 6 2 3 + * 8 4 / - using a stack. Show the stack after each token and give the final result.\"], [\"QB-U2-10\", \"SYN-CS301\", 2, \"CO2\", \"L3\", 10, \"For a circular queue of size 5, show the front, rear and array contents after this sequence: enqueue 10, enqueue 20, enqueue 30, dequeue, enqueue 40, enqueue 50, enqueue 60, dequeue, enqueue 70. Write the enqueue and dequeue algorithms used.\"], [\"QB-U2-11\", \"SYN-CS301\", 2, \"CO2\", \"L2\", 10, \"Explain the deque ADT and its four operations, and the priority queue ADT. Describe how input-restricted and output-restricted deques differ, and how a deque can act as both a stack and a queue.\"], [\"QB-U2-12\", \"SYN-CS301\", 2, \"CO2\", \"L4\", 10, \"Analyse the time complexity of insert and delete for a priority queue implemented as an unsorted array, a sorted array and a binary heap. Recommend one for a CPU scheduler with frequent insertions and justify your answer.\"], [\"QB-U3-01\", \"SYN-CS301\", 3, \"CO3\", \"L1\", 2, \"Define the height of a tree.\"], [\"QB-U3-02\", \"SYN-CS301\", 3, \"CO3\", \"L1\", 2, \"State the binary search tree property.\"], [\"QB-U3-03\", \"SYN-CS301\", 3, \"CO3\", \"L1\", 2, \"What is the balance factor of a node in an AVL tree?\"], [\"QB-U3-04\", \"SYN-CS301\", 3, \"CO3\", \"L2\", 2, \"Explain why the inorder traversal of a binary search tree gives sorted output.\"], [\"QB-U3-05\", \"SYN-CS301\", 3, \"CO3\", \"L2\", 2, \"Explain the difference between a full binary tree and a complete binary tree.\"], [\"QB-U3-06\", \"SYN-CS301\", 3, \"CO3\", \"L2\", 2, \"Explain why a binary heap can be stored in an array without pointers.\"], [\"QB-U3-07\", \"SYN-CS301\", 3, \"CO3\", \"L2\", 10, \"Explain the terms root, leaf, degree, level, depth and height with a labelled example tree, and describe the array and linked representations of a binary tree.\"], [\"QB-U3-08\", \"SYN-CS301\", 3, \"CO3\", \"L3\", 10, \"Write the recursive preorder, inorder and postorder traversal algorithms and apply them to a binary tree with root A, A's children B and C, B's children D and E, and C's right child F.\"], [\"QB-U3-09\", \"SYN-CS301\", 3, \"CO3\", \"L3\", 10, \"Insert the keys 50, 30, 70, 20, 40, 60, 80, 35 into an empty binary search tree. Then delete 30 and show the tree after the deletion, stating which deletion case applies.\"], [\"QB-U3-10\", \"SYN-CS301\", 3, \"CO3\", \"L3\", 10, \"Insert the keys 10, 20, 30, 25, 28 into an empty AVL tree. Show the tree after each insertion, the balance factors, and name each rotation performed.\"], [\"QB-U3-11\", \"SYN-CS301\", 3, \"CO3\", \"L4\", 10, \"Analyse why a binary search tree built from sorted input degrades to O(n) search time, and explain how AVL rotations restore O(log n) height. Compare the two using the insertion sequence 1, 2, 3, 4, 5.\"], [\"QB-U3-12\", \"SYN-CS301\", 3, \"CO3\", \"L4\", 10, \"Build a max-heap from the array [4, 10, 3, 5, 1, 8] using the bottom-up heapify method and show each step. Analyse why bottom-up build-heap takes O(n) time while inserting the elements one at a time takes O(n log n).\"], [\"QB-U4-01\", \"SYN-CS301\", 4, \"CO4\", \"L1\", 2, \"Define a spanning tree of a graph.\"], [\"QB-U4-02\", \"SYN-CS301\", 4, \"CO4\", \"L1\", 2, \"What is an adjacency matrix?\"], [\"QB-U4-03\", \"SYN-CS301\", 4, \"CO4\", \"L1\", 2, \"Name the data structure used by breadth-first search.\"], [\"QB-U4-04\", \"SYN-CS301\", 4, \"CO4\", \"L2\", 2, \"Explain when an adjacency list is preferred over an adjacency matrix.\"], [\"QB-U4-05\", \"SYN-CS301\", 4, \"CO4\", \"L2\", 2, \"Explain why Dijkstra's algorithm fails with negative edge weights.\"], [\"QB-U4-06\", \"SYN-CS301\", 4, \"CO4\", \"L2\", 2, \"Explain the difference between a directed and an undirected graph.\"], [\"QB-U4-07\", \"SYN-CS301\", 4, \"CO4\", \"L2\", 10, \"Explain graph terminology (vertex, edge, degree, path, cycle, connected graph) and describe the adjacency matrix and adjacency list representations, with their space costs, for a 5-vertex example graph.\"], [\"QB-U4-08\", \"SYN-CS301\", 4, \"CO4\", \"L2\", 10, \"Explain depth-first search, including the role of the stack (or recursion) and the visited array, and describe how DFS can be used to detect a cycle in an undirected graph.\"], [\"QB-U4-09\", \"SYN-CS301\", 4, \"CO4\", \"L3\", 10, \"Apply breadth-first search from vertex A on the undirected graph with edges A-B, A-C, B-D, C-D, C-E, D-F. Show the queue and visited set at each step and give the BFS order.\"], [\"QB-U4-10\", \"SYN-CS301\", 4, \"CO4\", \"L3\", 10, \"Apply Kruskal's algorithm to the graph with weighted edges A-B 4, A-C 3, B-C 1, B-D 2, C-D 4, D-E 2, C-E 5. List the edges in the order considered, state which are accepted or rejected, and give the MST weight.\"], [\"QB-U4-11\", \"SYN-CS301\", 4, \"CO4\", \"L3\", 10, \"Apply Dijkstra's algorithm from source S on the directed graph with edges S-A 4, S-B 1, B-A 2, A-C 1, B-C 5, C-D 3, B-D 8. Show the distance table after each step and give the shortest paths.\"], [\"QB-U4-12\", \"SYN-CS301\", 4, \"CO4\", \"L4\", 10, \"Compare Prim's and Kruskal's algorithms in terms of approach, data structures used and time complexity. Analyse which is better for a dense graph and which for a sparse graph, with reasons.\"], [\"QB-U5-01\", \"SYN-CS301\", 5, \"CO5\", \"L1\", 2, \"State the precondition for binary search.\"], [\"QB-U5-02\", \"SYN-CS301\", 5, \"CO5\", \"L1\", 2, \"Define a hash function.\"], [\"QB-U5-03\", \"SYN-CS301\", 5, \"CO5\", \"L1\", 2, \"What is the worst-case time complexity of quick sort?\"], [\"QB-U5-04\", \"SYN-CS301\", 5, \"CO5\", \"L2\", 2, \"Explain what makes a sorting algorithm stable.\"], [\"QB-U5-05\", \"SYN-CS301\", 5, \"CO5\", \"L2\", 2, \"Explain the difference between linear probing and chaining.\"], [\"QB-U5-06\", \"SYN-CS301\", 5, \"CO5\", \"L2\", 2, \"Explain why insertion sort runs in O(n) time on an already sorted array.\"], [\"QB-U5-07\", \"SYN-CS301\", 5, \"CO5\", \"L2\", 10, \"Explain linear search and binary search with algorithms, and describe their best, average and worst-case time complexities.\"], [\"QB-U5-08\", \"SYN-CS301\", 5, \"CO5\", \"L3\", 10, \"Sort the array [29, 10, 14, 37, 13] using selection sort and insertion sort. Show the array after each pass for both methods and count the swaps made by each.\"], [\"QB-U5-09\", \"SYN-CS301\", 5, \"CO5\", \"L3\", 10, \"Apply merge sort to the array [38, 27, 43, 3, 9, 82, 10]. Show the divide steps and each merge step, and state the time and space complexity.\"], [\"QB-U5-10\", \"SYN-CS301\", 5, \"CO5\", \"L3\", 10, \"Insert the keys 23, 43, 13, 27, 33, 18 into a hash table of size 10 using h(k) = k mod 10, first with linear probing and then with separate chaining. Show the final table for each.\"], [\"QB-U5-11\", \"SYN-CS301\", 5, \"CO5\", \"L4\", 10, \"Analyse the behaviour of quick sort on an already sorted array when the first element is chosen as the pivot. Compare its best and worst cases with merge sort and heap sort, and recommend a sort for a memory-limited system that needs guaranteed O(n log n).\"], [\"QB-U5-12\", \"SYN-CS301\", 5, \"CO5\", \"L4\", 10, \"Compare linear probing, quadratic probing and separate chaining in terms of clustering, load factor limits and deletion. Analyse which method is suitable for a table whose load factor may exceed 1.\"]], \"lesson_plans\": [[\"plan_id\", \"course_code\", \"version\", \"status\", \"faculty_email\", \"ts\", \"doc_url\", \"pdf_url\", \"note\"]], \"lesson_plan_sessions\": [[\"plan_id\", \"session_no\", \"date\", \"unit_no\", \"topic\", \"co\", \"learning_outcome\", \"teaching_method\", \"activity\", \"assessment\"]], \"co_po\": [[\"plan_id\", \"co_id\", \"PO1\", \"PO2\", \"PO3\", \"PO4\", \"PO5\", \"PO6\", \"PO7\", \"PO8\", \"PO9\", \"PO10\", \"PO11\", \"PO12\", \"justification\"]], \"approvals\": [[\"ts\", \"item_type\", \"item_id\", \"requested_by\", \"approver\", \"decision\", \"note\"]], \"papers\": [[\"paper_id\", \"course_code\", \"exam\", \"status\", \"ts\", \"file_id\", \"total_marks\", \"slots\", \"repair_rounds\", \"note\"]], \"quizzes\": [[\"quiz_id\", \"course_code\", \"unit_no\", \"status\", \"ts\", \"notes_doc_url\", \"form_url\", \"n_questions\", \"note\"]], \"resources\": [[\"course_code\", \"unit_no\", \"topic\", \"title\", \"url\", \"source\", \"type\", \"score\", \"reason\", \"ts\"]], \"llm_calls\": [[\"ts\", \"workflow\", \"prompt_name\", \"prompt_version\", \"provider\", \"model\", \"input_tokens\", \"output_tokens\", \"valid\", \"error\"]]};\nconst root = $('Create root folder').first().json.id;\nconst ids = Object.fromEntries($input.all().map(i => [i.json.name, i.json.id]));\nSEED.config.push(['folder_root', root, 'Drive folder']);\nSEED.config.push(['folder_drafts', ids['Drafts'], 'Drive folder']);\nSEED.config.push(['folder_released', ids['Released (HoD approved)'], 'Drive folder (IQAC may view)']);\nSEED.config.push(['folder_papers', ids['Question Papers - RESTRICTED'], 'RESTRICTED: never share']);\nSEED.config.push(['folder_lecture', ids['Lecture Material'], 'Drive folder']);\nconst tabs = Object.keys(SEED);\nreturn [{ json: {\n  root,\n  addTabs: { requests: [\n    ...tabs.map(title => ({ addSheet: { properties: { title, gridProperties: { frozenRowCount: 1 } } } })),\n    { deleteSheet: { sheetId: 0 } } ] },\n  values: { valueInputOption: 'RAW', data: tabs.map(t => ({ range: t + '!A1', values: SEED[t] })) }\n} }];"
+      },
+      "id": "e31a6bb4-bfee-540f-af41-82567ade5314",
+      "name": "Build DB body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files?fields=id,webViewLink",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: \"VIIT Agent2 DB\", parents: [$json.root], mimeType: \"application/vnd.google-apps.spreadsheet\" }) }}"
+      },
+      "id": "96c74137-b97b-5f92-9fa4-897011dcd4a1",
+      "name": "Create DB file",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.id }}:batchUpdate",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Build DB body').first().json.addTabs) }}"
+      },
+      "id": "a851c3b3-7427-5b84-a963-46ad60d44810",
+      "name": "Add tabs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Create DB file').first().json.id }}/values:batchUpdate",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Build DB body').first().json.values) }}"
+      },
+      "id": "40edcb2c-4093-5a92-b9c0-a6217fd9e9dc",
+      "name": "Write seed data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ok: true, db_url: $('Create DB file').first().json.webViewLink,\n  cells_written: $json.totalUpdatedCells } }];"
+      },
+      "id": "13d7e3a4-98e3-5f58-804e-4315b47e1e49",
+      "name": "Done",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run setup once": {
+      "main": [
+        [
+          {
+            "node": "Already set up?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already set up?": {
+      "main": [
+        [
+          {
+            "node": "Stop if DB exists",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stop if DB exists": {
+      "main": [
+        [
+          {
+            "node": "Create root folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create root folder": {
+      "main": [
+        [
+          {
+            "node": "Subfolders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Subfolders": {
+      "main": [
+        [
+          {
+            "node": "Create subfolder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create subfolder": {
+      "main": [
+        [
+          {
+            "node": "Build DB body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build DB body": {
+      "main": [
+        [
+          {
+            "node": "Create DB file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create DB file": {
+      "main": [
+        [
+          {
+            "node": "Add tabs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add tabs": {
+      "main": [
+        [
+          {
+            "node": "Write seed data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write seed data": {
+      "main": [
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

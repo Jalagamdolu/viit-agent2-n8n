@@ -1,0 +1,114 @@
+{
+  "id": "viit78s2read0000",
+  "name": "78 Util: read S2 tabs (test only, read-only)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "7d62ce24-cecb-5eb1-9f16-d5d40416c8da",
+      "name": "Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "d08b1e79-08c4-52db-9609-0f9770fe25f6",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values:batchGet?ranges=s2_run_log&ranges=s2_lesson_plans&ranges=s2_sessions&ranges=notifications_outbox&ranges=llm_calls",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "9ea1d1a0-508c-5ee9-861b-94c7f8abb80b",
+      "name": "Read",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const o={}; for (const vr of $json.valueRanges) o[vr.range.split('!')[0]] = (vr.values||[]).slice(1).slice(-60);\nreturn [{json:{rows: JSON.stringify(o)}}];"
+      },
+      "id": "863052df-67ac-5ee9-a0e1-d2ef9946378c",
+      "name": "Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read": {
+      "main": [
+        [
+          {
+            "node": "Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

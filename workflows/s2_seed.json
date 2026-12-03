@@ -1,0 +1,234 @@
+{
+  "id": "viit78s2seedver0",
+  "name": "78 Util: seed s2_versions with already-used versions",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "408e7e4e-fca9-5cd0-957b-b3e5afceda4a",
+      "name": "Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "c9dd24fe-2fd7-52b3-ae94-d348d649d5fb",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.db_id }}/values:batchGet?ranges=s2_lesson_plans&ranges=s2_run_log&ranges=s2_versions",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "29c9ef79-d262-5490-933c-eb9b678c51b4",
+      "name": "Read",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst T = tables($json); const used = {};\nfor (const r of [...T.s2_lesson_plans, ...T.s2_run_log]) { const m = String(r.plan_id || '').match(/^(.+)-S2-v(\\d+)$/); if (m) used[m[1]] = Math.max(used[m[1]] || 0, Number(m[2])); }\nconst rows = [];\nfor (const [c, max] of Object.entries(used)) {\n  const have = T.s2_versions.filter(v => v.course_code === c).length;\n  for (let n = have + 1; n <= max; n++) rows.push([c, `LEGACY-v${n}`, '', new Date().toISOString(), 'used before the allocator existed']);\n}\nreturn [{ json: { rows, result: JSON.stringify({ used, added: rows.length }) } }];"
+      },
+      "id": "3d03dc84-0687-55e4-b1ff-60fbe3ff0b7c",
+      "name": "Missing versions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dfcbd03f-8887-5d0d-868e-fbdf089f7dcd",
+              "leftValue": "={{ $json.rows.length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "fc11d105-c1aa-56bc-bd53-99c5a3624563",
+      "name": "Any?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_versions!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: $('Missing versions').first().json.rows }) }}"
+      },
+      "id": "784947e7-2492-50a8-8044-30de5ab7a7a0",
+      "name": "Append",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { result: $('Missing versions').first().json.result } }];"
+      },
+      "id": "ee47b423-1625-5f0d-8dd4-59ff5579e8ac",
+      "name": "Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read": {
+      "main": [
+        [
+          {
+            "node": "Missing versions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Missing versions": {
+      "main": [
+        [
+          {
+            "node": "Any?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any?": {
+      "main": [
+        [
+          {
+            "node": "Append",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

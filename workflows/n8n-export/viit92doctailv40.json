@@ -1,0 +1,99 @@
+{
+  "updatedAt": "2026-12-01T11:50:26.880Z",
+  "createdAt": "2026-12-01T11:50:26.880Z",
+  "id": "viit92doctailv40",
+  "name": "92 Util: read end of v4 Doc (test only)",
+  "description": null,
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a3cc6809-8566-5764-9f22-4d6fda9ae994",
+      "name": "Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://docs.googleapis.com/v1/documents/1pXY3Kv6TUdTAfu63W03YtKbw4MIHcxPjfvTYsO4vtqk",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api"
+      },
+      "id": "b7be819d-5056-5269-b519-bb49ef1c5613",
+      "name": "Doc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "viitCredDocs0001",
+          "name": "VIIT Docs"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const c=$json.body.content;\nconst paras=c.filter(e=>e.paragraph).map(e=>({style:e.paragraph.paragraphStyle.namedStyleType, text:e.paragraph.elements.map(x=>(x.textRun||{}).content||'').join('').trim()}));\nconst tables=c.filter(e=>e.table).length;\nreturn [{json:{title:$json.title, tables, total_paragraphs: paras.length, heading_count: paras.filter(p=>p.text==='Changes Requested by HoD').length, tail: JSON.stringify(paras.slice(-7))}}];"
+      },
+      "id": "ee56a491-7761-5a15-b728-947d8e7d30cc",
+      "name": "Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Doc": {
+      "main": [
+        [
+          {
+            "node": "Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "3ec555c8-b755-4109-943e-c5d3801e17a7",
+  "activeVersionId": null,
+  "versionCounter": 1,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

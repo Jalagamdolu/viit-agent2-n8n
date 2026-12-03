@@ -1,0 +1,137 @@
+{
+  "id": "viit08agentlink0",
+  "name": "08 Agent tool: pre-filled form link (sub-workflow)",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "module"
+            },
+            {
+              "name": "faculty_email"
+            },
+            {
+              "name": "course_code"
+            },
+            {
+              "name": "unit"
+            },
+            {
+              "name": "topic"
+            }
+          ]
+        }
+      },
+      "id": "0235c38e-4933-5a8f-aac0-ed881b07ae1b",
+      "name": "From agent",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const SPEC = {\"m1\": {\"url\": \"http://localhost:5678/form/9b084d97-ca73-5091-b67f-a5b69259ac38\", \"fields\": {\"faculty_email\": \"Faculty email\", \"course_code\": \"Course code\"}, \"allowed\": {\"course_code\": [\"SYN-CS301\", \"TST101\"]}, \"required\": [\"faculty_email\", \"course_code\"]}, \"m2\": {\"url\": \"http://localhost:5678/form/05c459ac-5921-5ac3-b9be-4afc05590082\", \"fields\": {\"faculty_email\": \"Faculty email\", \"course_code\": \"Course code\"}, \"allowed\": {\"course_code\": [\"SYN-CS301\"]}, \"required\": [\"faculty_email\", \"course_code\"]}, \"m3\": {\"url\": \"http://localhost:5678/form/9a6f91bd-d7cb-5c91-9f2f-1bdca387626f\", \"fields\": {\"faculty_email\": \"Faculty email\", \"course_code\": \"Course code\", \"unit\": \"Unit\", \"topic\": \"Topic focus (optional)\"}, \"allowed\": {\"course_code\": [\"SYN-CS301\"], \"unit\": [\"1\", \"2\", \"3\", \"4\", \"5\"]}, \"required\": [\"faculty_email\", \"course_code\", \"unit\"]}, \"m4\": {\"url\": \"http://localhost:5678/form/4761263a-c691-50f0-a7ca-673b453bb2be\", \"fields\": {\"faculty_email\": \"Faculty email\", \"course_code\": \"Course code\", \"unit\": \"Unit\"}, \"allowed\": {\"course_code\": [\"SYN-CS301\"], \"unit\": [\"1\", \"2\", \"3\", \"4\", \"5\", \"All units\"]}, \"required\": [\"faculty_email\", \"course_code\", \"unit\"]}};\nconst a = $('From agent').first().json; const s = SPEC[a.module];\nconst dir = (($json.values || []).slice(1)).filter(r => String(r[4]).toUpperCase() === 'TRUE').map(r => String(r[0]).toLowerCase());\nif (!s) return [{ json: { response: 'Unknown module' } }];\nconst v = k => String(a[k] ?? '').trim();\nconst errs = [];\nif (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(v('faculty_email'))) errs.push('a valid faculty email');\nelse if (!dir.includes(v('faculty_email').toLowerCase())) errs.push('the faculty email as typed by the faculty (\"' + v('faculty_email') + '\" is not a registered faculty email; never guess one)');\nfor (const k of s.required) if (k !== 'faculty_email' && !v(k)) errs.push(k);\nfor (const [k, vals] of Object.entries(s.allowed)) if (v(k) && !vals.includes(v(k))) errs.push(`${k} must be one of: ${vals.join(', ')}`);\nif (errs.length) return [{ json: { response: 'Missing or invalid: ' + errs.join('; ') + '. Ask the faculty for it.' } }];\nconst qs = Object.entries(s.fields).filter(([k]) => v(k)).map(([k, label]) => encodeURIComponent(label) + '=' + encodeURIComponent(v(k))).join('&');\nreturn [{ json: { response: `Pre-filled form (faculty reviews the AI draft there, then it goes to the HoD): ${s.url}?${qs}` } }];"
+      },
+      "id": "69004ba7-e0b6-5d5d-8980-e43054751827",
+      "name": "Build link",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "6c196aa8-b75f-59b3-a4f4-84ab4541b62a",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.db_id }}/values/faculty_directory",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "0f1385d3-7e35-58b7-9bcb-79c293d90bf9",
+      "name": "Read directory",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "From agent": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Read directory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read directory": {
+      "main": [
+        [
+          {
+            "node": "Build link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

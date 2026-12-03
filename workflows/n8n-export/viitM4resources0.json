@@ -1,0 +1,573 @@
+{
+  "updatedAt": "2026-12-01T11:19:22.725Z",
+  "createdAt": "2026-12-01T11:19:22.725Z",
+  "id": "viitM4resources0",
+  "name": "M4 Course Resource Curator",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "VIIT Course Resource Curator (synthetic demo)",
+        "formDescription": "Search free sources per topic, AI ranks, rules filter, HoD approves.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Faculty email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Course code",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "SYN-CS301"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Unit",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "1"
+                  },
+                  {
+                    "option": "2"
+                  },
+                  {
+                    "option": "3"
+                  },
+                  {
+                    "option": "4"
+                  },
+                  {
+                    "option": "5"
+                  },
+                  {
+                    "option": "All units"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a130454f-8fee-506e-abcc-b86443e97b34",
+      "name": "Faculty: find resources",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "4761263a-c691-50f0-a7ca-673b453bb2be"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "5e849b51-66a7-584d-aeab-330860f8058f",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values:batchGet?ranges=syllabus&ranges=resources&ranges=approvals",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "27e0c42a-d729-58fb-80e7-36cf7d6f2154",
+      "name": "Load syllabus + resources",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst f = $('Faculty: find resources').first().json;\nconst code = f['Course code'], unit = f['Unit'];\nconst T = tables($json);\nconst rows = T.syllabus.filter(r => r.course_code === code && (unit === 'All units' || String(r.unit_no) === unit));\nif (!rows.length) throw new Error('No syllabus topics for ' + code + ' unit ' + unit);\nreturn rows.map((r, i) => ({ json: { topic_no: i + 1, unit_no: Number(r.unit_no), topic: r.topic,\n  q: encodeURIComponent(r.topic) } }));"
+      },
+      "id": "0fb5ab39-6f1d-5cbc-8062-38e156f99972",
+      "name": "Topics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=3&srsearch={{ $json.q }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "viit-agent2-nocode/0.1 (education demo)"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "b9bf6b00-d824-518f-9eae-77cbfb64baff",
+      "name": "Wikipedia search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.openalex.org/works?per-page=3&filter=is_oa:true&select=id,title,doi,primary_location,publication_year,open_access&search={{ $('Topics').all()[$itemIndex].json.q }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "viit-agent2-nocode/0.1 (education demo)"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "e94857a3-be18-58d7-956c-10cd99a89886",
+      "name": "OpenAlex search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\n// Rules: https only, title present, dedupe (also against saved resources), ids R<k>.\nconst f = $('Faculty: find resources').first().json;\nconst T = tables($('Load syllabus + resources').first().json);\nconst seen = new Set(T.resources.filter(r => r.course_code === f['Course code']).map(r => r.url));\nconst topics = $('Topics').all().map(i => i.json);\nconst wiki = $('Wikipedia search').all().map(i => i.json);\nconst oa = $('OpenAlex search').all().map(i => i.json);\nconst strip = s => String(s || '').replace(/<[^>]+>/g, '').replace(/&quot;/g, '\"').replace(/&amp;/g, '&').slice(0, 200);\nconst cands = [], apiErrors = []; let oaFailed = 0;\nlet k = 0;\nconst add = (t, c) => {\n  if (!c.title || !/^https:\\/\\//.test(c.url || '') || seen.has(c.url)) return;\n  seen.add(c.url); k++;\n  cands.push({ id: 'R' + k, topic_no: t.topic_no, unit_no: t.unit_no, topic: t.topic, ...c });\n};\ntopics.forEach((t, i) => {\n  const wr = wiki[i] || {}, or = oa[i] || {};\n  if (wr.error || !wr.query) apiErrors.push('Wikipedia failed for \"' + t.topic + '\"');\n  for (const s of ((wr.query || {}).search || []))\n    add(t, { source: 'Wikipedia', title: s.title, snippet: strip(s.snippet),\n             url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(String(s.title).replace(/ /g, '_')) });\n  if (or.error || !or.results) oaFailed++;\n  for (const r of (or.results || [])) {\n    const url = ((r.open_access || {}).oa_url) || ((r.primary_location || {}).landing_page_url) || r.doi;\n    add(t, { source: 'OpenAlex', title: r.title, url, snippet: 'Open-access work, ' + (r.publication_year || 'n.d.') });\n  }\n});\nif (oaFailed) apiErrors.push(`OpenAlex skipped for ${oaFailed}/${topics.length} topics (keyless daily limit or error); Wikipedia results kept`);\nif (!cands.length) throw new Error('No search results at all (Wikipedia and OpenAlex both failed)');\nreturn [{ json: { topics, cands, apiErrors } }];"
+      },
+      "id": "12f52ca8-0da3-5ffc-9ea9-b680aeb9b7e5",
+      "name": "Collect candidates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst SYSTEM = \"You help a faculty member pick free learning resources for course topics.\\n\\nFor each topic you get candidate resources found by search, each with an id (R1, R2, ...),\\nsource, title and a short snippet. Judge only from what is given.\\n\\nFor EVERY candidate id, return:\\n- id: exactly as given (never invent ids, never return URLs).\\n- topic_no: the topic number the candidate was listed under.\\n- score: 1-5 for how useful it is for an undergraduate studying THAT topic\\n  (5 = directly teaches the topic at the right level, 1 = off-topic or too specialised).\\n- type: reference (encyclopedia-style overview) | article (tutorial/explanatory) | paper (research).\\n- reason: one short sentence, max 20 words.\\n\\nResearch papers on narrow sub-problems usually score 1-2. Return JSON only, matching the schema.\\n\";\nconst SCHEMA = {\"type\": \"object\", \"required\": [\"rankings\"], \"properties\": {\"rankings\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"id\", \"topic_no\", \"score\", \"type\", \"reason\"], \"properties\": {\"id\": {\"type\": \"string\"}, \"topic_no\": {\"type\": \"integer\"}, \"score\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 5}, \"type\": {\"type\": \"string\", \"enum\": [\"reference\", \"article\", \"paper\"]}, \"reason\": {\"type\": \"string\"}}}}}};\nconst user = (() => { return $json.topics.map(t => 'Topic ' + t.topic_no + ': ' + t.topic + '\\n' + $json.cands.filter(c => c.topic_no === t.topic_no).map(c => '  ' + c.id + ' | ' + c.source + ' | ' + c.title + ' | ' + c.snippet).join('\\n')).join('\\n\\n'); })();\nreturn [{ json: {\n  db_id: $('Get config').first().json.db_id, workflow: \"M4\", prompt_name: \"resource_rank\",\n  prompt_version: 1, system: SYSTEM, user, schema: SCHEMA, sensitive: false,\n  pdf_b64: null, ctx: { topics: $json.topics, cands: $json.cands, apiErrors: $json.apiErrors }, cfg: $('Get config').first().json.cfg\n} }];"
+      },
+      "id": "79c0be0d-75d9-55ef-a59a-4359be404136",
+      "name": "Rank call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit02llmcall000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "8860476a-92f6-50e3-a455-31b4bb39bbe5",
+      "name": "LLM: rank resources",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Code decides: valid ids only, topic must match, score 1-5, keep score>=3, max 3/topic.\nconst TYPES = [\"reference\", \"article\", \"paper\"];\nconst ctx = $json.ctx; const issues = [...ctx.apiErrors];\nconst byId = Object.fromEntries(ctx.cands.map(c => [c.id, c]));\nconst ranks = ($json.ok && $json.data) ? $json.data.rankings : [];\nif (!$json.ok) issues.push('AI ranking failed (' + $json.error + ')');\nconst ok = [];\nfor (const r of ranks) {\n  const c = byId[r.id];\n  if (!c) { issues.push('Unknown id from AI: ' + r.id); continue; }\n  if (Number(r.topic_no) !== c.topic_no) { issues.push(r.id + ': topic mismatch, ignored'); continue; }\n  if (!Number.isInteger(r.score) || r.score < 1 || r.score > 5) { issues.push(r.id + ': bad score'); continue; }\n  ok.push({ ...c, score: r.score, type: TYPES.includes(r.type) ? r.type : 'reference', reason: String(r.reason || '').slice(0, 160) });\n}\nconst picks = [];\nfor (const t of ctx.topics) {\n  const p = ok.filter(x => x.topic_no === t.topic_no && x.score >= 3).sort((a, b) => b.score - a.score).slice(0, 3);\n  if (!p.length) issues.push('No resource kept for \"' + t.topic + '\"');\n  picks.push(...p);\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nconst rows = picks.map(p => `<tr><td>${p.unit_no}</td><td>${esc(p.topic)}</td><td><a target=\"_blank\" href=\"${esc(p.url)}\">${esc(p.title)}</a></td><td>${p.source}</td><td>${p.type}</td><td>${p.score}</td><td>${esc(p.reason)}</td></tr>`).join('');\nconst html = `<p>${picks.length} resources kept from ${ctx.cands.length} candidates (score &ge; 3, max 3 per topic).</p>\n<table border=\"1\" cellpadding=\"4\" style=\"border-collapse:collapse;font-size:12px\"><tr><th>Unit</th><th>Topic</th><th>Resource</th><th>Source</th><th>Type</th><th>Score</th><th>Why</th></tr>${rows}</table>\n${issues.length ? '<p style=\"color:#b00\"><b>Notes:</b><br>' + issues.map(esc).join('<br>') + '</p>' : ''}`;\nconst counts = ctx.topics.map(t => t.topic + ': ' + picks.filter(p => p.topic_no === t.topic_no).length);\nreturn [{ json: { picks, issues, html, counts } }];"
+      },
+      "id": "36609c0c-80f9-51f1-b6e4-cbe113801c01",
+      "name": "Check + pick",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "html",
+              "elementName": "info",
+              "html": "={{ $json.html }}"
+            },
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Submit to HoD"
+                  },
+                  {
+                    "option": "Cancel"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "Review the resource list",
+          "buttonLabel": "Continue"
+        }
+      },
+      "id": "1aa0d530-4f8d-5f0b-820d-4935bab879e4",
+      "name": "Review resources",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        2400,
+        0
+      ],
+      "webhookId": "1aa0d530-4f8d-5f0b-820d-4935bab879e4"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "216ba6f4-6e7a-551d-a654-fa7aa2dce67e",
+              "leftValue": "={{ $json.Decision === 'Submit to HoD' && $('Check + pick').first().json.picks.length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "689ddb56-3892-5844-bc10-e1902e58ca43",
+      "name": "Submit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Not submitted",
+        "completionMessage": "Nothing was saved. (Submit needs at least one resource.)",
+        "options": {}
+      },
+      "id": "790adfa7-f6d2-5655-87b2-0f0e30a5236b",
+      "name": "Not submitted",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        2880,
+        0
+      ],
+      "webhookId": "790adfa7-f6d2-5655-87b2-0f0e30a5236b"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Submitted to HoD",
+        "completionMessage": "The list was sent to the HoD. It is saved only after approval.",
+        "options": {}
+      },
+      "id": "321b7984-e40e-567e-ab56-afdd22427259",
+      "name": "Submitted",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        3120,
+        0
+      ],
+      "webhookId": "321b7984-e40e-567e-ab56-afdd22427259"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { p: { \"Approval label\": { label: String((f => { const vr = $('Load syllabus + resources').first().json.valueRanges.find(v => v.range.startsWith('approvals')); const id = f['Course code'] + ' unit ' + f['Unit']; const n = (vr.values || []).slice(1).filter(r => r[1] === 'resources' && r[2] === id).length + 1; return 'Resources — ' + id + ' — v' + n + ' — ' + f['Faculty email']; })($('Faculty: find resources').first().json)) }, \"Get config\": (o => ({cfg: o.cfg, db_id: o.db_id}))($('Get config').first().json), \"Faculty: find resources\": $('Faculty: find resources').first().json, \"Check + pick\": (o => ({counts: o.counts, picks: o.picks}))($('Check + pick').first().json) } } }];"
+      },
+      "id": "5c79613b-67ec-50be-af7b-380b70916c0c",
+      "name": "HoD payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5280,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "m4approval000000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "0431541a-81ed-5f03-9a52-3d3097509c0a",
+      "name": "Send to HoD (async)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        5520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Faculty: find resources": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Load syllabus + resources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load syllabus + resources": {
+      "main": [
+        [
+          {
+            "node": "Topics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Topics": {
+      "main": [
+        [
+          {
+            "node": "Wikipedia search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wikipedia search": {
+      "main": [
+        [
+          {
+            "node": "OpenAlex search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAlex search": {
+      "main": [
+        [
+          {
+            "node": "Collect candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect candidates": {
+      "main": [
+        [
+          {
+            "node": "Rank call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rank call": {
+      "main": [
+        [
+          {
+            "node": "LLM: rank resources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: rank resources": {
+      "main": [
+        [
+          {
+            "node": "Check + pick",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check + pick": {
+      "main": [
+        [
+          {
+            "node": "Review resources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review resources": {
+      "main": [
+        [
+          {
+            "node": "Submit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit?": {
+      "main": [
+        [
+          {
+            "node": "HoD payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not submitted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HoD payload": {
+      "main": [
+        [
+          {
+            "node": "Send to HoD (async)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to HoD (async)": {
+      "main": [
+        [
+          {
+            "node": "Submitted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "537bd88f-a13d-4dbd-b791-e69dc6a7b8b2",
+  "activeVersionId": "537bd88f-a13d-4dbd-b791-e69dc6a7b8b2",
+  "versionCounter": 2,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

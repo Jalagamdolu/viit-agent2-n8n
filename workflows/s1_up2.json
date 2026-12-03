@@ -1,0 +1,117 @@
+{
+  "id": "viit79s1upload02",
+  "name": "79 Util: upload SYN_DBMS sample to Syllabus Inbox (test only)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "d8bc0fa9-3592-5cf6-aeb1-f8180ec16dde",
+      "name": "Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fileSelector": "/files/data/fixtures/SYN_DBMS_syllabus.pdf",
+        "options": {}
+      },
+      "id": "49d34a57-6ad6-54ce-8712-ae7e31fd8ef4",
+      "name": "Read PDF",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "name": "SYN_DBMS_syllabus.pdf",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1ah5JbHTn1khUt6I3MqfYh5BlSYRdJFvG",
+          "mode": "id"
+        },
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "21384bb5-80ab-5c9b-95c4-51a695129a53",
+      "name": "Upload",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{uploaded_id: $json.id}}];"
+      },
+      "id": "6f17da37-47ce-578a-b283-402202075ab3",
+      "name": "Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "Read PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PDF": {
+      "main": [
+        [
+          {
+            "node": "Upload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload": {
+      "main": [
+        [
+          {
+            "node": "Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

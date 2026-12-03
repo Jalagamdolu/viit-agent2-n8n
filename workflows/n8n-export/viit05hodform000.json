@@ -1,0 +1,402 @@
+{
+  "updatedAt": "2026-12-01T11:55:08.034Z",
+  "createdAt": "2026-12-01T11:55:08.034Z",
+  "id": "viit05hodform000",
+  "name": "05 HoD decision form (shared)",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "HoD decision",
+        "formDescription": "Check WHAT you are deciding on (yellow box). Approve releases it. Request changes or Reject asks for a comment next.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "You are deciding on",
+              "fieldName": "item",
+              "fieldType": "textarea",
+              "requiredField": true
+            },
+            {
+              "fieldType": "hiddenField",
+              "fieldName": "resume"
+            },
+            {
+              "fieldLabel": "Decision",
+              "fieldName": "Decision",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve"
+                  },
+                  {
+                    "option": "Request changes"
+                  },
+                  {
+                    "option": "Reject"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "customCss": "#field-0{font-size:22px;font-weight:700;line-height:1.35;color:#111;border:2px solid #222;background:#fff8d6;pointer-events:none;height:auto;min-height:64px;white-space:normal}"
+        }
+      },
+      "id": "b2658451-151b-5ad2-9545-96aafe0291df",
+      "name": "HoD decision",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "ab9b2e50-2746-5923-a87d-cb12911ad1af"
+    },
+    {
+      "parameters": {
+        "jsCode": "const t = $input.first().json;\nreturn [{ json: { item: String(t.item ?? t['You are deciding on'] ?? '').trim(), resume: t.resume,\n                  Decision: t.Decision } }];"
+      },
+      "id": "a7ed3ed7-2abd-5944-afcb-c4ff8d8e1b3f",
+      "name": "Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c8cd790c-226a-5334-a6f2-d9eed83fbc19",
+              "leftValue": "={{ $json.Decision === 'Approve' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "db0ef5c1-d63c-57c8-85c4-50f4d22ec708",
+      "name": "Approve?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "html",
+              "elementName": "info",
+              "html": "={{ '<h2 style=\"margin:0 0 8px\">' + $('Request').first().json.item + '</h2><p>Decision: <b>' + $('Request').first().json.Decision + '</b></p><p>Please explain what must change.</p>' }}"
+            },
+            {
+              "fieldLabel": "Comment",
+              "fieldType": "textarea",
+              "requiredField": true,
+              "placeholder": "At least 5 characters"
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "HoD comment (required)",
+          "buttonLabel": "Submit decision"
+        }
+      },
+      "id": "cba66b32-d462-5428-b70c-3a77e2ae9bb9",
+      "name": "Comment",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        720,
+        0
+      ],
+      "webhookId": "0056c5b6-8960-5bc1-96e0-239c27056d07"
+    },
+    {
+      "parameters": {
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "html",
+              "elementName": "info",
+              "html": "={{ '<h2 style=\"margin:0 0 8px\">' + $('Request').first().json.item + '</h2><p>Decision: <b>' + $('Request').first().json.Decision + '</b></p><p style=\"color:#b00\"><b>Comment refused:</b> it must have at least 5 characters.</p>' }}"
+            },
+            {
+              "fieldLabel": "Comment",
+              "fieldType": "textarea",
+              "requiredField": true,
+              "placeholder": "At least 5 characters"
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "HoD comment (required)",
+          "buttonLabel": "Submit decision"
+        }
+      },
+      "id": "19949e89-1882-5033-befe-7d68371b52d6",
+      "name": "Comment again",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        960,
+        0
+      ],
+      "webhookId": "681739c7-d91f-5871-b8c5-c6baf224bb24"
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = String($json.Comment || '').trim();\nreturn [{ json: { ok: c.length >= 5, Comment: c } }];"
+      },
+      "id": "a9aa47d8-8044-58e2-9ec5-0d335d616277",
+      "name": "Check comment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fe5f527e-3bc3-52c6-9cad-37657aecb369",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "1f309e10-8530-5d34-b1bf-0993fb63cc9f",
+      "name": "Comment ok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const t = $('Request').first().json;\nreturn [{ json: { url: t.resume, body: { item: t.item, Decision: t.Decision, Comment: String($json.Comment || '').trim() } } }];"
+      },
+      "id": "3d9fdceb-23f7-57b7-8ece-d1739680fb0a",
+      "name": "Decision payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "id": "5b78816c-5a08-5117-a3be-8f7beacdcfff",
+      "name": "Resume approval run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Decision recorded",
+        "completionMessage": "={{ $('Request').first().json.Decision + ' recorded for: ' + $('Request').first().json.item + '. You can close this page.' }}",
+        "options": {}
+      },
+      "id": "44576522-6909-5fd7-8019-97ad734f2068",
+      "name": "Recorded",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        2160,
+        0
+      ],
+      "webhookId": "b36318b4-a61b-547d-abf3-b2d4982f39a9"
+    }
+  ],
+  "connections": {
+    "HoD decision": {
+      "main": [
+        [
+          {
+            "node": "Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request": {
+      "main": [
+        [
+          {
+            "node": "Approve?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approve?": {
+      "main": [
+        [
+          {
+            "node": "Decision payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comment": {
+      "main": [
+        [
+          {
+            "node": "Check comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check comment": {
+      "main": [
+        [
+          {
+            "node": "Comment ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comment ok?": {
+      "main": [
+        [
+          {
+            "node": "Decision payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Comment again",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comment again": {
+      "main": [
+        [
+          {
+            "node": "Check comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision payload": {
+      "main": [
+        [
+          {
+            "node": "Resume approval run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resume approval run": {
+      "main": [
+        [
+          {
+            "node": "Recorded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "f3aeeb11-4377-48f5-893d-01c160f33185",
+  "activeVersionId": "f3aeeb11-4377-48f5-893d-01c160f33185",
+  "versionCounter": 2,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

@@ -1,0 +1,274 @@
+{
+  "id": "viit78s2setup000",
+  "name": "78 Util: S2 setup (tabs)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "3ec0593f-989b-51b1-8201-565f597c3117",
+      "name": "Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "cefc3676-03c6-5fc9-b7df-af9b56e42f0f",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.db_id }}?fields=sheets.properties.title",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "d67dfde7-7a9a-55b4-85ce-2674a57f399b",
+      "name": "Sheet tabs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const TABS = {\"s2_lesson_plans\": [\"plan_id\", \"version\", \"ts\", \"extraction_id\", \"course_code\", \"faculty_email\", \"status\", \"unit_co_source\", \"doc_url\", \"note\", \"execution_id\"], \"s2_sessions\": [\"plan_id\", \"session_no\", \"date\", \"unit_no\", \"topic\", \"co\", \"objective\", \"methodology\", \"activity\", \"assessment\"], \"s2_run_log\": [\"ts\", \"execution_id\", \"extraction_id\", \"plan_id\", \"faculty_email\", \"event\", \"detail\"], \"s2_versions\": [\"course_code\", \"reservation\", \"execution_id\", \"ts\", \"note\"]};\nconst have = new Set($json.sheets.map(s => s.properties.title));\nconst add = Object.keys(TABS).filter(t => !have.has(t));\nreturn [{ json: { add, req: { requests: add.map(title => ({ addSheet: { properties: { title, gridProperties: { frozenRowCount: 1 } } } })) },\n  values: { valueInputOption: 'RAW', data: add.map(t => ({ range: t + '!A1', values: [TABS[t]] })) } } }];"
+      },
+      "id": "900675b2-801d-514f-b2a1-4169bb48deea",
+      "name": "Missing tabs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "960d1ede-50b1-5567-807b-ea1138d134ef",
+              "leftValue": "={{ $json.add.length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "d0137553-9df6-5278-b6ac-e00670d61fc0",
+      "name": "Any to add?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}:batchUpdate",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Missing tabs').first().json.req) }}"
+      },
+      "id": "ad133bd4-ee2c-5582-b058-7b0be5e4f172",
+      "name": "Add tabs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values:batchUpdate",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Missing tabs').first().json.values) }}"
+      },
+      "id": "5160e6f0-dc9b-5843-9eb1-aef36d22bbc0",
+      "name": "Write headers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { result: JSON.stringify({ tabs_added: $('Missing tabs').first().json.add }) } }];"
+      },
+      "id": "cceb6e5d-918b-5493-a423-cc7d9fbd6ed6",
+      "name": "Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Sheet tabs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheet tabs": {
+      "main": [
+        [
+          {
+            "node": "Missing tabs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Missing tabs": {
+      "main": [
+        [
+          {
+            "node": "Any to add?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any to add?": {
+      "main": [
+        [
+          {
+            "node": "Add tabs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add tabs": {
+      "main": [
+        [
+          {
+            "node": "Write headers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write headers": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

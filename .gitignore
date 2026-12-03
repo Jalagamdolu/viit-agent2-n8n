@@ -1,0 +1,12 @@
+.env
+*.local.*
+build/creds.local.json
+__pycache__/
+workflows/_*.json
+workflows/n8n-export/_tests/
+workflows/s1_up5.json
+workflows/s1_up6.json
+workflows/s1_up7.json
+docs/restart-stopped-services.md
+.env.*
+!.env.example

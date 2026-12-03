@@ -1,0 +1,148 @@
+{
+  "id": "viit98probe00000",
+  "name": "98 Util: test probe (DB link + latest approval mail)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "648cd2a6-ec80-5810-a328-98494460a549",
+      "name": "Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "7cb6540f-f70a-533a-aa96-0afff358dddb",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $json.db_id }}?fields=webViewLink",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api"
+      },
+      "id": "350df454-e83c-5270-96ff-90ec33dbe3fa",
+      "name": "DB file",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=1&q={{ encodeURIComponent('subject:\"Approval needed\" newer_than:1d') }}",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "gmailOAuth2"
+      },
+      "id": "4518f6eb-c4f7-5cb4-89b9-e361cbb576ce",
+      "name": "Latest approval mail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "viitCredGmail001",
+          "name": "VIIT Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Get config').first().json.cfg;\nconst m = ($json.messages||[])[0];\nreturn [{json:{ db: $('DB file').first().json.webViewLink, folders: Object.fromEntries(Object.entries(cfg).filter(([k])=>k.startsWith('folder_'))), latest_mail_id: m ? m.id : null, hod: cfg.hod_email }}];"
+      },
+      "id": "f8bc1b13-15f2-50e2-922a-158e039556b9",
+      "name": "Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "DB file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DB file": {
+      "main": [
+        [
+          {
+            "node": "Latest approval mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Latest approval mail": {
+      "main": [
+        [
+          {
+            "node": "Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

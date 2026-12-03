@@ -1,0 +1,131 @@
+{
+  "id": "viit09agents1s20",
+  "name": "09 Agent tool: syllabus (S1) + lesson plan S2 (sub-workflow)",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "action"
+            },
+            {
+              "name": "extraction_id"
+            },
+            {
+              "name": "faculty_email"
+            }
+          ]
+        }
+      },
+      "id": "67f4cf1d-769f-5742-aafa-8f929598d882",
+      "name": "From agent",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "a7cbaf7c-17cb-56e6-8806-9c33414cc0a5",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values:batchGet?ranges=syllabus_extractions&ranges=syllabus_gaps&ranges=syllabus_verifications&ranges=s2_lesson_plans",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "368a8784-e472-52ab-a359-ab29a1e00c83",
+      "name": "Read tabs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst a = $('From agent').first().json; const T = tables($json);\nconst id = String(a.extraction_id || '').trim(); const email = String(a.faculty_email || '').trim().toLowerCase();\nconst X = T.syllabus_extractions.find(r => r.extraction_id === id);\nconst list = T.syllabus_extractions.filter(r => !email || r.faculty_email === email).slice(-5).map(r => r.extraction_id + ' (' + r.file_name + ')');\nif (!X) return [{ json: { response: 'No extraction ' + (id || '(none given)') + '. Recent extractions' + (email ? ' for ' + email : '') + ': ' + (list.join(', ') || 'none') +\n  '. To add a syllabus, upload the PDF to the Syllabus Inbox (or the webhook); the verification link is emailed to the faculty.' } }];\nconst v = T.syllabus_verifications.filter(r => r.extraction_id === id).pop();\nconst gaps = T.syllabus_gaps.filter(g => g.extraction_id === id && g.kind !== 'none');\nconst st = v ? v.decision : 'PENDING_VERIFICATION (link emailed to the faculty)';\nif (a.action !== 's2_check')\n  return [{ json: { response: `${id} (${X.course_code} ${X.course_name}, ${X.file_name}): ${st}; ${X.units_count} units, ${X.topics_count} topics; ` +\n    `${gaps.length} gap(s): ${gaps.slice(0, 8).map(g => g.field + ' ' + g.kind).join(', ')}` } }];\nconst open = T.s2_lesson_plans.filter(p => p.extraction_id === id).map(p => p.plan_id);\nconst last = {}; for (const p of T.s2_lesson_plans) if (p.extraction_id === id) last[p.plan_id] = p.status;\nconst busy = Object.entries(last).find(([, s]) => ['DRAFT', 'PENDING_HOD', 'HOD_APPROVED', 'DOC_FAILED'].includes(s));\nconst reasons = [];\nif (!v || v.decision !== 'VERIFIED') reasons.push('the syllabus is not VERIFIED (' + st + ')');\nif (email && X.faculty_email !== email) reasons.push('it belongs to a different faculty');\nif (busy) reasons.push(`plan ${busy[0]} is still ${busy[1]}`);\nreturn [{ json: { response: reasons.length ? 'Cannot start a lesson plan for ' + id + ': ' + reasons.join('; ') + '.'\n  : `${id} can start a lesson plan (S2). Form (works after go-live): http://localhost:5678/form/e26ef01a-109c-564e-b791-072e3ffd238a?Faculty%20email=${encodeURIComponent(X.faculty_email)}&Extraction%20id=${encodeURIComponent(id)}` +\n    '. If the syllabus does not print unit-to-CO mapping, the faculty enters it on the form.' } }];"
+      },
+      "id": "1502de9c-1d9d-5105-9c85-b9681c9c52a2",
+      "name": "Answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "From agent": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Read tabs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read tabs": {
+      "main": [
+        [
+          {
+            "node": "Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

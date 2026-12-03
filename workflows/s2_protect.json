@@ -1,0 +1,262 @@
+{
+  "id": "viit78s2protect0",
+  "name": "78 Util: protect s2_versions (owner-only edits)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ca81e097-7dc6-521f-8293-47e4892bc2f9",
+      "name": "Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "2c04be38-4bc2-53c4-9b36-1cdc47e7e481",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.db_id }}?fields=sheets(properties(sheetId,title),protectedRanges(protectedRangeId,description,range,editors))",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "3381cc30-a3d8-5401-b899-303e7cca53e6",
+      "name": "Sheets meta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg=$('Get config').first().json.cfg; const sh=$json.sheets.find(s=>s.properties.title==='s2_versions');\nif(!sh) throw new Error('s2_versions tab missing');\nconst has=(sh.protectedRanges||[]).find(p=>(p.description||'').startsWith('VIIT: allocator-only'));\nreturn [{json:{skip:!!has, sheetId:sh.properties.sheetId, owner:cfg.hod_email, existing: has||null}}];"
+      },
+      "id": "36ae52a7-3161-5958-afa9-efd9240c4db4",
+      "name": "Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "861c4fb0-b52e-558f-b25a-f5436a48c708",
+              "leftValue": "={{ $json.skip }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "f10a804d-e276-5cac-9fa8-5547f2e0982c",
+      "name": "Already protected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}:batchUpdate",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: [{ addProtectedRange: { protectedRange: { range: { sheetId: $json.sheetId }, description: 'VIIT: allocator-only (S2 version reservations). Do not edit by hand.', warningOnly: false, editors: { users: [$json.owner] } } } }] }) }}"
+      },
+      "id": "6423217e-7c1d-5ed5-b8ac-f313e63718d6",
+      "name": "Protect",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}?fields=sheets(properties(title),protectedRanges(description,editors,warningOnly))",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "01e18bc8-3f59-530a-8685-6418d177574b",
+      "name": "Verify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const sh=$json.sheets.find(s=>s.properties.title==='s2_versions');\nreturn [{json:{result: JSON.stringify((sh.protectedRanges||[]).map(p=>({description:p.description, editors:(p.editors||{}).users, warningOnly:p.warningOnly})))}}];"
+      },
+      "id": "cc6d2588-3a35-5428-855d-3ebb047e8f6f",
+      "name": "Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Sheets meta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets meta": {
+      "main": [
+        [
+          {
+            "node": "Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan": {
+      "main": [
+        [
+          {
+            "node": "Already protected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already protected?": {
+      "main": [
+        [
+          {
+            "node": "Verify",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Protect",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Protect": {
+      "main": [
+        [
+          {
+            "node": "Verify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify": {
+      "main": [
+        [
+          {
+            "node": "Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

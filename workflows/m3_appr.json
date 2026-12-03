@@ -1,0 +1,799 @@
+{
+  "id": "m3approval000000",
+  "name": "M3 Lecture Material & Quiz: HoD approval (sub-workflow)",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "d3d8da57-67c0-5a7a-bf5d-4ce912942524",
+      "name": "From module",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('From module').first().json.p[\"Approval label\"] }];"
+      },
+      "id": "0bbcdb15-d9f8-50ca-ba41-b7943ab82c6b",
+      "name": "Approval label",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('From module').first().json.p[\"Get config\"] }];"
+      },
+      "id": "e460a676-2edf-5331-a795-89082d3ef277",
+      "name": "Get config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('From module').first().json.p[\"Pick unit\"] }];"
+      },
+      "id": "d3f583dd-e718-5c72-b70f-ab212b8f8af4",
+      "name": "Pick unit",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('From module').first().json.p[\"Final checks\"] }];"
+      },
+      "id": "e8bfb01e-e9e8-5883-9a51-65c552df35bc",
+      "name": "Final checks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('From module').first().json.p[\"Create Google Doc\"] }];"
+      },
+      "id": "adb24d0c-0b5e-58ae-a3ed-922124ad7511",
+      "name": "Create Google Doc",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('From module').first().json.p[\"Create answer key Doc\"] }];"
+      },
+      "id": "430b66f4-9d1a-5267-ba42-b5d78c83c566",
+      "name": "Create answer key Doc",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Get config').first().json.cfg.hod_email }}",
+        "subject": "={{ 'Approval needed: ' + $('Approval label').first().json.label }}",
+        "emailType": "html",
+        "message": "={{ '<h2>' + $('Approval label').first().json.label + '</h2>' + String('Faculty: ' + $('Pick unit').first().json.faculty_email + '\\nCourse: ' + $('Pick unit').first().json.course_code + ', Unit ' + $('Pick unit').first().json.unit_no + '\\n' + $('Final checks').first().json.valid.length + ' MCQs, all grounded in the source notes and checked.\\nNotes + slides (no answers): ' + $('Create Google Doc').first().json.webViewLink + '\\nAnswer key (faculty+HoD only): ' + $('Create answer key Doc').first().json.webViewLink).replace(/\\n/g, '<br>') + '<p><a style=\"font-size:16px;font-weight:bold\" href=\"' + 'http://localhost:5678/form/ab9b2e50-2746-5923-a87d-cb12911ad1af?item=' + encodeURIComponent($('Approval label').first().json.label) + '&resume=' + encodeURIComponent($execution.resumeUrl) + '\">Respond for: ' + $('Approval label').first().json.label + '</a></p><p style=\"color:#666\">This link is for the HoD only.</p>' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "422c7725-cc2b-5c7b-924d-2f85bd965b05",
+      "name": "Mail HoD",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1680,
+        0
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "viitCredGmail001",
+          "name": "VIIT Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f071ca09-4370-57fb-aa9b-06f9d6adff21",
+              "leftValue": "={{ $('HoD approval (Gmail)').first().json.data.Decision === 'Approve' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "bc709384-e1e4-5aac-a06d-5e4302c0defb",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://forms.googleapis.com/v1/forms",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ info: { title: $('Pick unit').first().json.course_code + ' Unit ' + $('Pick unit').first().json.unit_no + ' quiz: ' + $('Pick unit').first().json.unit_title, documentTitle: $('Pick unit').first().json.quiz_id + ' Quiz' } }) }}"
+      },
+      "id": "5db526b8-3896-5f72-a1b1-b8e9e37dcfcd",
+      "name": "Create Google Form",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        0
+      ],
+      "credentials": {
+        "googleOAuth2Api": {
+          "id": "viitCredForms001",
+          "name": "VIIT Google Forms"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const qs = $('Final checks').first().json.valid;\n// Graded quiz: correct answers + 1 point each, taken from the checked answer key. Students do not\n// see answers while answering; faculty can hide them after submit in Settings > Quizzes.\nconst requests = [{ updateSettings: { settings: { quizSettings: { isQuiz: true } }, updateMask: 'quizSettings.isQuiz' } }];\nqs.forEach((q, i) => requests.push({ createItem: { location: { index: i + 0 }, item: {\n  title: q.question,\n  questionItem: { question: { required: true,\n    grading: { pointValue: 1, correctAnswers: { answers: [{ value: q.answer }] } },\n    choiceQuestion: { type: 'RADIO', options: q.options.map(value => ({ value })), shuffle: true } } } } } }));\nreturn [{ json: { formId: $json.formId, responderUri: $json.responderUri, body: { requests } } }];"
+      },
+      "id": "5b49a0d2-78d2-562b-aba8-853a3780b2d3",
+      "name": "Quiz items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://forms.googleapis.com/v1/forms/{{ $json.formId }}:batchUpdate",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "id": "a0af141c-5af1-5232-b124-466dd808634f",
+      "name": "Add quiz questions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        0
+      ],
+      "credentials": {
+        "googleOAuth2Api": {
+          "id": "viitCredForms001",
+          "name": "VIIT Google Forms"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://forms.googleapis.com/v1/forms/{{ $('Quiz items').first().json.formId }}:setPublishSettings",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ publishSettings: { publishState: { isPublished: true, isAcceptingResponses: true } }, updateMask: 'publishState' }) }}"
+      },
+      "id": "94efcd82-59ef-5508-9d4f-0aa657df8a9c",
+      "name": "Publish form",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        0
+      ],
+      "credentials": {
+        "googleOAuth2Api": {
+          "id": "viitCredForms001",
+          "name": "VIIT Google Forms"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $('Create Google Doc').first().json.id }}?addParents={{ $('Get config').first().json.cfg.folder_lecture }}&removeParents={{ $('Get config').first().json.cfg.folder_drafts }}&fields=id,webViewLink",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $('Pick unit').first().json.quiz_id + ' Lecture Material (APPROVED)' }) }}"
+      },
+      "id": "58f804a0-ea31-5221-9f29-69c58f1a0907",
+      "name": "Move doc to Lecture Material",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3120,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/quizzes!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Pick unit').first().json.quiz_id, $('Pick unit').first().json.course_code, $('Pick unit').first().json.unit_no, 'APPROVED', new Date().toISOString(), $('Move doc to Lecture Material').first().json.webViewLink, $('Quiz items').first().json.responderUri, $('Final checks').first().json.valid.length, 'locked' ]] }) }}"
+      },
+      "id": "ebbe8724-88b2-5587-bc46-b6071673dcd2",
+      "name": "Save quiz (APPROVED)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3360,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/approvals!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), 'quiz', $('Pick unit').first().json.quiz_id, $('Pick unit').first().json.faculty_email, $('Get config').first().json.cfg.hod_email, 'APPROVED', '' ]] }) }}"
+      },
+      "id": "4e9f342f-d2e8-51cf-95a1-11bc96a548ef",
+      "name": "Log approval",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3600,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/quizzes!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Pick unit').first().json.quiz_id, $('Pick unit').first().json.course_code, $('Pick unit').first().json.unit_no, ($('HoD approval (Gmail)').first().json.data.Decision === 'Request changes' ? 'CHANGES_REQUESTED' : 'REJECTED'), new Date().toISOString(), $('Create Google Doc').first().json.webViewLink, '', $('Final checks').first().json.valid.length, String($('HoD approval (Gmail)').first().json.data.Comment || '').slice(0, 500) ]] }) }}"
+      },
+      "id": "483e7e50-d050-5f44-b9f8-aa549bb2ac60",
+      "name": "Save quiz (REJECTED)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3840,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/approvals!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), 'quiz', $('Pick unit').first().json.quiz_id, $('Pick unit').first().json.faculty_email, $('Get config').first().json.cfg.hod_email, ($('HoD approval (Gmail)').first().json.data.Decision === 'Request changes' ? 'CHANGES_REQUESTED' : ($('HoD approval (Gmail)').first().json.data.Decision === 'Request changes' ? 'CHANGES_REQUESTED' : 'REJECTED')), String($('HoD approval (Gmail)').first().json.data.Comment || '').slice(0, 500) ]] }) }}"
+      },
+      "id": "adc01fcd-b20f-55f9-bf23-72cceb83683a",
+      "name": "Log rejection",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4080,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "options": {}
+      },
+      "id": "793f9905-9617-520b-bfb1-c2cf77473b08",
+      "name": "Wait for HoD",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1680,
+        0
+      ],
+      "webhookId": "a9528508-2a7f-5cd3-852d-5001f0a08957"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Server-side re-check of what the HoD form sent (the resume URL could be called directly).\nconst b = $json.body || {};\nconst Decision = String(b.Decision || ''), Comment = String(b.Comment || '').trim();\nconst sameItem = String(b.item || '').trim() === $('Approval label').first().json.label;\nconst valid = sameItem && (Decision === 'Approve' || (['Request changes', 'Reject'].includes(Decision) && Comment.length >= 5));\nreturn [{ json: { valid, data: { Decision, Comment, approved: Decision === 'Approve' } } }];"
+      },
+      "id": "0928c128-56f2-5fde-8cff-9317d04cf81d",
+      "name": "HoD approval (Gmail)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b55126ff-d228-5ed2-a465-3d2d4de87c78",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "560f82fc-44fc-5381-aca8-f65810b8239b",
+      "name": "Valid decision?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b4910ed2-f523-5a80-913e-9789d50c120d",
+              "leftValue": "={{ $('HoD approval (Gmail)').first().json.data.Decision === 'Request changes' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "2de9f4ec-d5c3-519d-a0d0-0b13d19f0db4",
+      "name": "Changes requested?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('HoD approval (Gmail)').first().json.data;\nreturn [{ json: { doc_id: $('Create Google Doc').first().json.id, decision: 'CHANGES_REQUESTED', comment: String(d.Comment || ''),\n  ts: new Date().toISOString(), reviewer: 'HoD (' + $('Get config').first().json.cfg.hod_email + ')' } }];"
+      },
+      "id": "59df3b96-6e7f-5652-8110-b28f7471e3ba",
+      "name": "HoD comment payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit03doccomment",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "acdf20a9-9239-501b-bcad-7645d8f4fe1d",
+      "name": "Add HoD comment to Doc",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2880,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "From module": {
+      "main": [
+        [
+          {
+            "node": "Approval label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval label": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Pick unit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick unit": {
+      "main": [
+        [
+          {
+            "node": "Final checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final checks": {
+      "main": [
+        [
+          {
+            "node": "Create Google Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Google Doc": {
+      "main": [
+        [
+          {
+            "node": "Create answer key Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create answer key Doc": {
+      "main": [
+        [
+          {
+            "node": "Mail HoD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Create Google Form",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save quiz (REJECTED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Google Form": {
+      "main": [
+        [
+          {
+            "node": "Quiz items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quiz items": {
+      "main": [
+        [
+          {
+            "node": "Add quiz questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add quiz questions": {
+      "main": [
+        [
+          {
+            "node": "Publish form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish form": {
+      "main": [
+        [
+          {
+            "node": "Move doc to Lecture Material",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Move doc to Lecture Material": {
+      "main": [
+        [
+          {
+            "node": "Save quiz (APPROVED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save quiz (APPROVED)": {
+      "main": [
+        [
+          {
+            "node": "Log approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save quiz (REJECTED)": {
+      "main": [
+        [
+          {
+            "node": "Log rejection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mail HoD": {
+      "main": [
+        [
+          {
+            "node": "Wait for HoD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for HoD": {
+      "main": [
+        [
+          {
+            "node": "HoD approval (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HoD approval (Gmail)": {
+      "main": [
+        [
+          {
+            "node": "Valid decision?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid decision?": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mail HoD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log rejection": {
+      "main": [
+        [
+          {
+            "node": "Changes requested?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Changes requested?": {
+      "main": [
+        [
+          {
+            "node": "HoD comment payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HoD comment payload": {
+      "main": [
+        [
+          {
+            "node": "Add HoD comment to Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

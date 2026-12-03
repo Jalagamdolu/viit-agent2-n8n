@@ -1,0 +1,1059 @@
+{
+  "updatedAt": "2026-12-01T11:19:09.725Z",
+  "createdAt": "2026-12-01T11:19:09.725Z",
+  "id": "viitM2generate00",
+  "name": "M2 Question Paper: generate (sub-workflow, no history)",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "1403e1d9-c7cd-50c4-b9c5-c170f21b8273",
+      "name": "From M2",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('From M2').first().json }];"
+      },
+      "id": "d568f508-e530-5585-ab9d-84aebebb1ff9",
+      "name": "Faculty: new question paper",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "fd861b86-c6c3-5a7b-b7e9-6a1b3912ebff",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values:batchGet?ranges=courses&ranges=syllabus&ranges=course_outcomes&ranges=blueprint&ranges=question_bank",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "afe13650-052a-56ac-9bef-72ea096ca84d",
+      "name": "Load blueprint + bank",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst F = $('Faculty: new question paper').first().json; const code = F['Course code'];\nconst T = tables($json);\nconst course = T.courses.find(c => c.course_code === code);\nif (!course) throw new Error('Unknown course');\nconst bank = T.question_bank.filter(q => q.course_code === code);\nconst units = Object.fromEntries(T.syllabus.filter(r => r.course_code === code).map(r => [r.unit_no, r.unit_title]));\nconst slots = T.blueprint.map(b => ({ slot: b.slot, part: b.part, group: b.choice_group, marks: Number(b.marks),\n  bloom: b.bloom, co: b.co, unit: Number(b.unit) }));\nconst now = new Date();\nconst stamp = now.toISOString().slice(0, 16).replace(/[-:T]/g, '');\nreturn [{ json: { course, bank, units, cos: T.course_outcomes.filter(c => c.course_code === code), slots,\n  paper_id: `${code}-QP-${stamp}`, faculty_email: String(F['Faculty email']).trim().toLowerCase(), exam: F['Exam'] } }];"
+      },
+      "id": "1aba68a1-de6e-5b97-83aa-b245276379ef",
+      "name": "Build slots",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst SYSTEM = \"You help a faculty member fill a question paper blueprint.\\n\\nEach slot below has a fixed unit, course outcome (CO), Bloom's level and marks. For EVERY slot:\\n- Prefer a candidate from the question bank listed under that slot if one fits the Bloom's level;\\n  then set source \\\"bank\\\", q_id to its id and question to its text unchanged.\\n- Otherwise write a new question (source \\\"new\\\", q_id \\\"\\\"), answerable within the slot's marks,\\n  strictly inside the slot's unit, at exactly the slot's Bloom's level\\n  (L1 remember, L2 understand, L3 apply, L4 analyse).\\n- Never use the same question twice. The two alternatives of an either/or pair must differ.\\n- Do not write marks, CO or Bloom labels into the question text.\\n\\nReturn JSON only, matching the schema, one object per slot id.\\n\";\nconst SCHEMA = {\"type\": \"object\", \"required\": [\"slots\"], \"properties\": {\"slots\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"slot\", \"source\", \"q_id\", \"question\"], \"properties\": {\"slot\": {\"type\": \"string\"}, \"source\": {\"type\": \"string\", \"enum\": [\"bank\", \"new\"]}, \"q_id\": {\"type\": \"string\"}, \"question\": {\"type\": \"string\"}}}}}};\nconst user = (() => { const B = $('Build slots').first().json; const c = $json.ctx || {};const want = c.wanted || B.slots.map(s => s.slot);return 'Course: ' + B.course.course_code + ' ' + B.course.course_name + '\\n' + B.slots.filter(s => want.includes(s.slot)).map(s => {  const cands = B.bank.filter(q => Number(q.unit) === s.unit && Number(q.marks) === s.marks);  return 'SLOT ' + s.slot + (s.group ? ' (either/or pair ' + s.group + ')' : '') + ' | unit ' + s.unit + ' ' + B.units[s.unit] +   ' | ' + s.co + ' | ' + s.bloom + ' | ' + s.marks + ' marks' +   (c.reasons && c.reasons[s.slot] ? '\\n  PREVIOUS ATTEMPT FAILED: ' + c.reasons[s.slot].join('; ') : '') +   '\\n  bank candidates:\\n' + cands.map(q => '   ' + q.q_id + ' [' + q.bloom + '] ' + q.question).join('\\n');}).join('\\n') + (c.filled ? '\\n\\nAlready used elsewhere in the paper (do not repeat):\\n' + Object.entries(c.filled).filter(([k]) => !want.includes(k)).map(([k, v]) => '- ' + v.question).join('\\n') : ''); })();\nreturn [{ json: {\n  db_id: $('Get config').first().json.db_id, workflow: \"M2\", prompt_name: \"paper_slot_fill\",\n  prompt_version: 1, system: SYSTEM, user, schema: SCHEMA, sensitive: true,\n  pdf_b64: null, ctx: { wanted: $('Build slots').first().json.slots.map(s => s.slot), filled: {}, tags: {}, round: 0 }, cfg: $('Get config').first().json.cfg\n} }];"
+      },
+      "id": "48183f46-3322-5020-8d0e-9d3f3ca2aa3b",
+      "name": "Fill call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst SYSTEM = \"You classify exam questions. You do not know why they were written.\\n\\nFor every question id, return:\\n- bloom: the Bloom's revised taxonomy level the question demands of a student:\\n  L1 remember (define, list, state), L2 understand (explain, describe, differentiate),\\n  L3 apply (trace, compute, construct, apply to given data), L4 analyse (compare, analyse, justify),\\n  L5 evaluate, L6 create. Judge by the task, not by keywords alone.\\n- co: the single best-matching course outcome id from the list given.\\n- unit: the single best-matching unit number from the list given.\\n\\nReturn JSON only, matching the schema.\\n\";\nconst SCHEMA = {\"type\": \"object\", \"required\": [\"items\"], \"properties\": {\"items\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"id\", \"bloom\", \"co\", \"unit\"], \"properties\": {\"id\": {\"type\": \"string\"}, \"bloom\": {\"type\": \"string\", \"enum\": [\"L1\", \"L2\", \"L3\", \"L4\", \"L5\", \"L6\"]}, \"co\": {\"type\": \"string\"}, \"unit\": {\"type\": \"integer\"}}}}}};\nconst user = (() => { const B = $('Build slots').first().json;const ctx = $json.ctx; const filled = { ...ctx.filled };const got = ($json.ok && $json.data) ? $json.data.slots : [];for (const g of got) if (ctx.wanted.includes(g.slot)) {  const bq = g.source === 'bank' ? B.bank.find(q => q.q_id === g.q_id) : null;  filled[g.slot] = { source: bq ? 'bank' : 'new', q_id: bq ? bq.q_id : '', question: bq ? bq.question : String(g.question || '').trim(), bank_claimed: g.source === 'bank' }; }$json.__filled = filled;const sh = ctx.wanted.filter(s => filled[s]).map(s => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map(x => x[1]);const order = sh.map((s, i) => [s, 'X' + String(i + 1).padStart(2, '0')]);$json.__blind = Object.fromEntries(order.map(([s, x]) => [x, s]));return 'Course outcomes:\\n' + B.cos.map(c => c.co_id + ': ' + c.statement).join('\\n') + '\\nUnits:\\n' + Object.entries(B.units).map(([u, t]) => u + ': ' + t).join('\\n') + '\\n\\nQuestions:\\n' + order.sort((a, b) => a[1].localeCompare(b[1])).map(([s, x]) => x + ': ' + filled[s].question).join('\\n'); })();\nreturn [{ json: {\n  db_id: $('Get config').first().json.db_id, workflow: \"M2\", prompt_name: \"bloom_co_tag\",\n  prompt_version: 1, system: SYSTEM, user, schema: SCHEMA, sensitive: true,\n  pdf_b64: null, ctx: { ...$json.ctx, filled: $json.__filled, blind: $json.__blind, fill_ok: $json.ok, fill_error: $json.error }, cfg: $('Get config').first().json.cfg\n} }];"
+      },
+      "id": "a3a5759f-5784-5ccf-9728-e581ef9b198b",
+      "name": "Store fill + tag call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Code decides: every slot filled once, bank ids real and in-unit, blind tags agree, no repeats.\nconst B = $('Build slots').first().json;\nconst ctx = $json.ctx; const tags = { ...ctx.tags };\nfor (const s of ctx.wanted) delete tags[s];   // re-filled slots need fresh blind tags\nif ($json.ok && $json.data) for (const it of $json.data.items) { const s = ctx.blind[it.id]; if (s) tags[s] = it; }\nconst lv = b => Number(String(b).replace('L', ''));\nconst norm = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();\nconst failing = [], reasons = {}, warnings = [], seen = new Map();\nconst fail = (s, r) => { (reasons[s] ||= []).push(r); if (!failing.includes(s)) failing.push(s); };\nfor (const s of B.slots) {\n  const f = ctx.filled[s.slot];\n  if (!f || f.question.length < 15) { fail(s.slot, 'slot empty or question too short'); continue; }\n  if (f.bank_claimed && f.source !== 'bank') fail(s.slot, 'q_id is not a real bank question id');\n  if (f.source === 'bank') {\n    const q = B.bank.find(x => x.q_id === f.q_id);\n    if (Number(q.unit) !== s.unit) fail(s.slot, `bank question ${q.q_id} is from unit ${q.unit}, slot needs unit ${s.unit}`);\n    if (Number(q.marks) !== s.marks) fail(s.slot, `bank question ${q.q_id} is a ${q.marks}-mark question, slot is ${s.marks} marks`);\n  }\n  const k = f.q_id || norm(f.question);\n  if (seen.has(k)) fail(s.slot, `same question as slot ${seen.get(k)}`); else seen.set(k, s.slot);\n  const t = tags[s.slot];\n  if (!t) { fail(s.slot, 'not tagged'); continue; }\n  if (t.co !== s.co) fail(s.slot, `independent tagger mapped it to ${t.co}, slot needs ${s.co}`);\n  if (Number(t.unit) !== s.unit) fail(s.slot, `independent tagger mapped it to unit ${t.unit}, slot needs unit ${s.unit}`);\n  const d = Math.abs(lv(t.bloom) - lv(s.bloom));\n  if (d > 1) fail(s.slot, `independent tagger rated it ${t.bloom}, slot needs ${s.bloom}`);\n  else if (d === 1) warnings.push(`${s.slot}: tagger rated ${t.bloom}, blueprint ${s.bloom}`);\n}\n// Marks + coverage are computed from the blueprint by code (the model never sets marks).\nconst groups = {}; let total = 0;\nfor (const s of B.slots) { if (s.group) groups[s.group] = s.marks; else total += s.marks; }\ntotal += Object.values(groups).reduce((a, b) => a + b, 0);\nconst unitsCovered = [...new Set(B.slots.map(s => s.unit))].sort();\nconst cosCovered = [...new Set(B.slots.map(s => s.co))].sort();\nconst missingCo = B.cos.map(c => c.co_id).filter(c => !cosCovered.includes(c));\nif (missingCo.length) warnings.push('Blueprint does not cover ' + missingCo.join(', '));\nconst round = ctx.round + 1;\nreturn [{ json: { ctx: { ...ctx, tags, round, failing, reasons, wanted: failing },\n  needs_repair: failing.length > 0 && round <= 3, warnings, total, unitsCovered, cosCovered } }];"
+      },
+      "id": "eb77249e-1cc8-55ed-8aad-033821d687cd",
+      "name": "Validate paper",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ec45a5e9-61c1-55be-bd55-d3fccff71801",
+              "leftValue": "={{ $json.needs_repair }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "dd896971-abf2-55e6-b74a-9d5f92923365",
+      "name": "Needs repair?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst SYSTEM = \"You help a faculty member fill a question paper blueprint.\\n\\nEach slot below has a fixed unit, course outcome (CO), Bloom's level and marks. For EVERY slot:\\n- Prefer a candidate from the question bank listed under that slot if one fits the Bloom's level;\\n  then set source \\\"bank\\\", q_id to its id and question to its text unchanged.\\n- Otherwise write a new question (source \\\"new\\\", q_id \\\"\\\"), answerable within the slot's marks,\\n  strictly inside the slot's unit, at exactly the slot's Bloom's level\\n  (L1 remember, L2 understand, L3 apply, L4 analyse).\\n- Never use the same question twice. The two alternatives of an either/or pair must differ.\\n- Do not write marks, CO or Bloom labels into the question text.\\n\\nReturn JSON only, matching the schema, one object per slot id.\\n\";\nconst SCHEMA = {\"type\": \"object\", \"required\": [\"slots\"], \"properties\": {\"slots\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"slot\", \"source\", \"q_id\", \"question\"], \"properties\": {\"slot\": {\"type\": \"string\"}, \"source\": {\"type\": \"string\", \"enum\": [\"bank\", \"new\"]}, \"q_id\": {\"type\": \"string\"}, \"question\": {\"type\": \"string\"}}}}}};\nconst user = (() => { const B = $('Build slots').first().json; const c = $json.ctx || {};const want = c.wanted || B.slots.map(s => s.slot);return 'Course: ' + B.course.course_code + ' ' + B.course.course_name + '\\n' + B.slots.filter(s => want.includes(s.slot)).map(s => {  const cands = B.bank.filter(q => Number(q.unit) === s.unit && Number(q.marks) === s.marks);  return 'SLOT ' + s.slot + (s.group ? ' (either/or pair ' + s.group + ')' : '') + ' | unit ' + s.unit + ' ' + B.units[s.unit] +   ' | ' + s.co + ' | ' + s.bloom + ' | ' + s.marks + ' marks' +   (c.reasons && c.reasons[s.slot] ? '\\n  PREVIOUS ATTEMPT FAILED: ' + c.reasons[s.slot].join('; ') : '') +   '\\n  bank candidates:\\n' + cands.map(q => '   ' + q.q_id + ' [' + q.bloom + '] ' + q.question).join('\\n');}).join('\\n') + (c.filled ? '\\n\\nAlready used elsewhere in the paper (do not repeat):\\n' + Object.entries(c.filled).filter(([k]) => !want.includes(k)).map(([k, v]) => '- ' + v.question).join('\\n') : ''); })();\nreturn [{ json: {\n  db_id: $('Get config').first().json.db_id, workflow: \"M2\", prompt_name: \"paper_slot_fill\",\n  prompt_version: 1, system: SYSTEM, user, schema: SCHEMA, sensitive: true,\n  pdf_b64: null, ctx: $json.ctx, cfg: $('Get config').first().json.cfg\n} }];"
+      },
+      "id": "3a1baa4c-4310-58a5-a5ff-21b2062a8a6f",
+      "name": "Repair fill call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\n// Template v1 (layout = code). TODO(VIIT): real paper header, instructions, duration.\nconst B = $('Build slots').first().json; const V = $json; const cfg = $('Get config').first().json.cfg;\nconst ok = V.ctx.failing.length === 0;\nconst td = 'style=\"border:1px solid #444;padding:6px;vertical-align:top\"';\nconst row = s => { const f = V.ctx.filled[s.slot] || { question: '(unfilled)' };\n  return `<tr><td ${td}>${s.slot}</td><td ${td}>${esc(f.question)}</td><td ${td}>${s.co}</td><td ${td}>${s.bloom}</td><td ${td}>${s.marks}</td></tr>`; };\nconst A = B.slots.filter(s => s.part === 'A').map(row).join('');\nconst groups = [...new Set(B.slots.filter(s => s.part === 'B').map(s => s.group))];\nconst Bp = groups.map(g => B.slots.filter(s => s.group === g).map(row).join(`<tr><td ${td} colspan=\"5\" style=\"text-align:center\"><b>OR</b></td></tr>`)).join('');\nconst head = `<tr><th ${td}>Q</th><th ${td}>Question</th><th ${td}>CO</th><th ${td}>Bloom</th><th ${td}>Marks</th></tr>`;\nconst now = new Date().toISOString();\nconst html = `<html><body style=\"font-family:Arial;font-size:11pt\">\n<p style=\"color:#b00;font-size:9pt\">CONFIDENTIAL - ${B.paper_id} - generated for ${esc(B.faculty_email)} at ${now} - do not copy or forward</p>\n<h2 style=\"text-align:center\">${esc(cfg.institution)}</h2>\n<h3 style=\"text-align:center\">${esc(B.exam)}: ${esc(B.course.course_code)} ${esc(B.course.course_name)}</h3>\n<p>Max. marks: ${V.total} &nbsp;&nbsp; Time: TODO(VIIT) &nbsp;&nbsp; Answer all of Part A and one question from each pair in Part B.</p>\n<h3>Part A</h3><table style=\"border-collapse:collapse;width:100%\">${head}${A}</table>\n<h3>Part B</h3><table style=\"border-collapse:collapse;width:100%\">${head}${Bp}</table>\n<p style=\"color:#b00;font-size:9pt\">CONFIDENTIAL - ${B.paper_id} - template v1</p></body></html>`;\nconst meta = { name: B.paper_id + ' (DRAFT, CONFIDENTIAL)', mimeType: 'application/vnd.google-apps.document',\n  parents: [cfg.folder_papers], copyRequiresWriterPermission: true, writersCanShare: false };\nconst BD = 'viit_boundary_qp';\nconst multipart = `--${BD}\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n${JSON.stringify(meta)}\\r\\n--${BD}\\r\\nContent-Type: text/html; charset=UTF-8\\r\\n\\r\\n${html}\\r\\n--${BD}--`;\nconst summary = `<p><b>${B.paper_id}</b>: ${B.slots.length} slots, total ${V.total} marks, units ${V.unitsCovered.join(',')}, ${V.cosCovered.join(',')}. Repair rounds used: ${V.ctx.round - 1}.</p>` +\n  (ok ? '<p style=\"color:#070\"><b>All rules pass.</b></p>' : '<p style=\"color:#b00\"><b>Still failing after 3 repairs:</b><br>' + V.ctx.failing.map(s => s + ': ' + V.ctx.reasons[s].map(esc).join('; ')).join('<br>') + '</p>') +\n  (V.warnings.length ? '<p>Notes for HoD: ' + V.warnings.map(esc).join('; ') + '</p>' : '');\nreturn [{ json: { multipart, ok, summary, total: V.total, rounds: V.ctx.round - 1, failing: V.ctx.failing.length, warnings: V.warnings } }];"
+      },
+      "id": "a8d80ca4-6d50-5409-9ac7-cf68ad263059",
+      "name": "Render paper",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "multipart/related; boundary=viit_boundary_qp",
+        "body": "={{ $json.multipart }}"
+      },
+      "id": "9f8c2a7e-19c9-5f5b-9363-36bba7e6be03",
+      "name": "Save to RESTRICTED folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/papers!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Build slots').first().json.paper_id, $('Build slots').first().json.course.course_code, $('Build slots').first().json.exam, $('Render paper').first().json.ok ? 'DRAFT' : 'DRAFT_FAILING', new Date().toISOString(), $('Save to RESTRICTED folder').first().json.id, $('Render paper').first().json.total, $('Build slots').first().json.slots.length, $('Render paper').first().json.rounds, $('Render paper').first().json.failing + ' failing slots' ]] }) }}"
+      },
+      "id": "c33366ba-492b-5bef-8164-ca361733fa94",
+      "name": "Log paper (DRAFT)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3120,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const g = $('Get config').first().json, b = $('Build slots').first().json;\nconst r = $('Render paper').first().json, d = $('Save to RESTRICTED folder').first().json;\nreturn [{ json: { \"Get config\": { db_id: g.db_id, cfg: g.cfg }, \"Build slots\": { paper_id: b.paper_id, exam: b.exam, faculty_email: b.faculty_email, course: { course_code: b.course.course_code }, slots: b.slots.map(s => ({ slot: s.slot, part: s.part, marks: s.marks, co: s.co, bloom: s.bloom, unit: s.unit })) }, \"Render paper\": { ok: r.ok, summary: r.summary, total: r.total, rounds: r.rounds, failing: r.failing }, \"Save to RESTRICTED folder\": { id: d.id, webViewLink: d.webViewLink } } }];"
+      },
+      "id": "3d661caa-b3b0-56e6-93fe-4ba620bc4953",
+      "name": "Safe result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $input.first().json;\nconst parts = [];\nif (p.pdf_b64) parts.push({ inline_data: { mime_type: 'application/pdf', data: p.pdf_b64 } });\nparts.push({ text: p.user });\nconst gemini = {\n  systemInstruction: { parts: [{ text: p.system }] },\n  contents: [{ role: 'user', parts }],\n  generationConfig: { responseMimeType: 'application/json', responseJsonSchema: p.schema, temperature: 0.4 }\n};\nconst groq = {\n  model: p.cfg.groq_model || 'openai/gpt-oss-120b',\n  messages: [\n    { role: 'system', content: p.system + '\\n\\nReturn ONLY a JSON object valid against this JSON Schema:\\n' + JSON.stringify(p.schema) },\n    { role: 'user', content: p.user } ],\n  response_format: { type: 'json_object' }, temperature: 0.4\n};\nreturn [{ json: { ...p, gemini, groq,\n  m1: p.cfg.gemini_model_primary || 'gemini-3.5-flash-lite',\n  m2: p.cfg.gemini_model_secondary || 'gemini-3.1-flash-lite',\n  groq_ok: !p.pdf_b64 } }];"
+      },
+      "id": "d5599317-1d99-548f-850c-5179b1da46a7",
+      "name": "Fill Prep",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $('Fill Prep').first().json.m1 }}:generateContent",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Fill Prep').first().json.gemini) }}"
+      },
+      "id": "adf926c7-9806-5e44-b887-0a1f2d1bd035",
+      "name": "Fill Gemini primary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        300
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "viitCredGemini01",
+          "name": "VIIT Gemini"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $('Fill Prep').first().json.m2 }}:generateContent",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Fill Prep').first().json.gemini) }}"
+      },
+      "id": "bfe5df6e-45d6-5b46-9fa7-b2169b89d75f",
+      "name": "Fill Gemini secondary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        300
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "viitCredGemini01",
+          "name": "VIIT Gemini"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9c46c35b-e5fa-5ec3-b52b-4c3a3e110d70",
+              "leftValue": "={{ $('Fill Prep').first().json.groq_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "3306bfe5-c0b9-57a7-8172-ecb8d8ca462c",
+      "name": "Fill Groq allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "groqApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Fill Prep').first().json.groq) }}"
+      },
+      "id": "d36be44d-ead6-5a6c-8064-425551c5dda6",
+      "name": "Fill Groq fallback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        300
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "viitCredGroq0001",
+          "name": "VIIT Groq"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $('Fill Prep').first().json;\nconst r = $input.first().json;\nlet text = null, provider = null, model = null, inTok = 0, outTok = 0, err = null;\nif (r.candidates) {\n  provider = 'gemini'; model = r.modelVersion || p.m1;\n  text = ((r.candidates[0].content || {}).parts || []).map(x => x.text || '').join('');\n  inTok = (r.usageMetadata || {}).promptTokenCount || 0;\n  outTok = (r.usageMetadata || {}).candidatesTokenCount || 0;\n} else if (r.choices) {\n  provider = 'groq'; model = r.model;\n  text = r.choices[0].message.content;\n  inTok = (r.usage || {}).prompt_tokens || 0; outTok = (r.usage || {}).completion_tokens || 0;\n} else {\n  err = 'all providers failed: ' + JSON.stringify(r.error || r).slice(0, 200);\n}\nlet data = null, valid = false;\nif (text) {\n  try { data = JSON.parse(text.trim().replace(/^```(json)?\\s*/, '').replace(/```$/, '')); valid = true; }\n  catch (e) { err = 'invalid JSON'; }\n}\nif (valid) for (const k of (p.schema.required || [])) if (!(k in data)) { valid = false; err = 'missing key ' + k; }\nif (p.sensitive && err) err = err.split(':')[0];   // exam data: never keep provider text\nreturn [{ json: { ok: valid, data: valid ? data : null, provider, model, in_tok: inTok, out_tok: outTok,\n  error: valid ? null : err, ctx: p.ctx, db_id: p.db_id,\n  log: [new Date().toISOString(), p.workflow, p.prompt_name, p.prompt_version, provider || '', model || '',\n        inTok, outTok, valid ? 'TRUE' : 'FALSE', valid ? '' : String(err)] } }];"
+      },
+      "id": "2e3e5417-113b-56ba-baa7-61dbc8689cc2",
+      "name": "Fill Normalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.db_id }}/values/llm_calls!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [$json.log] }) }}"
+      },
+      "id": "9f5aaca3-8362-5b1b-a3f3-42c25e0a71e8",
+      "name": "Fill Log to llm_calls",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('Fill Normalize').first().json; delete r.log; return [{ json: r }];"
+      },
+      "id": "5ef19df8-79ae-59c6-bd7a-89af948752f5",
+      "name": "Fill Return",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $input.first().json;\nconst parts = [];\nif (p.pdf_b64) parts.push({ inline_data: { mime_type: 'application/pdf', data: p.pdf_b64 } });\nparts.push({ text: p.user });\nconst gemini = {\n  systemInstruction: { parts: [{ text: p.system }] },\n  contents: [{ role: 'user', parts }],\n  generationConfig: { responseMimeType: 'application/json', responseJsonSchema: p.schema, temperature: 0.4 }\n};\nconst groq = {\n  model: p.cfg.groq_model || 'openai/gpt-oss-120b',\n  messages: [\n    { role: 'system', content: p.system + '\\n\\nReturn ONLY a JSON object valid against this JSON Schema:\\n' + JSON.stringify(p.schema) },\n    { role: 'user', content: p.user } ],\n  response_format: { type: 'json_object' }, temperature: 0.4\n};\nreturn [{ json: { ...p, gemini, groq,\n  m1: p.cfg.gemini_model_primary || 'gemini-3.5-flash-lite',\n  m2: p.cfg.gemini_model_secondary || 'gemini-3.1-flash-lite',\n  groq_ok: !p.pdf_b64 } }];"
+      },
+      "id": "5a3f861f-cd69-50dc-b0df-ea94e45b56a6",
+      "name": "Tag Prep",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $('Tag Prep').first().json.m1 }}:generateContent",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Tag Prep').first().json.gemini) }}"
+      },
+      "id": "40f318f4-17ff-5ea9-90d2-986273e57e95",
+      "name": "Tag Gemini primary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        360
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "viitCredGemini01",
+          "name": "VIIT Gemini"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $('Tag Prep').first().json.m2 }}:generateContent",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Tag Prep').first().json.gemini) }}"
+      },
+      "id": "1a428823-4527-5e52-990b-b32de487b11c",
+      "name": "Tag Gemini secondary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        360
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "viitCredGemini01",
+          "name": "VIIT Gemini"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9c46c35b-e5fa-5ec3-b52b-4c3a3e110d70",
+              "leftValue": "={{ $('Tag Prep').first().json.groq_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "899bcdfe-6ea6-5e54-806f-5c458d6191dc",
+      "name": "Tag Groq allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "groqApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Tag Prep').first().json.groq) }}"
+      },
+      "id": "0ff2030a-873b-55d5-a5a6-66f18b4a6042",
+      "name": "Tag Groq fallback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        360
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "viitCredGroq0001",
+          "name": "VIIT Groq"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $('Tag Prep').first().json;\nconst r = $input.first().json;\nlet text = null, provider = null, model = null, inTok = 0, outTok = 0, err = null;\nif (r.candidates) {\n  provider = 'gemini'; model = r.modelVersion || p.m1;\n  text = ((r.candidates[0].content || {}).parts || []).map(x => x.text || '').join('');\n  inTok = (r.usageMetadata || {}).promptTokenCount || 0;\n  outTok = (r.usageMetadata || {}).candidatesTokenCount || 0;\n} else if (r.choices) {\n  provider = 'groq'; model = r.model;\n  text = r.choices[0].message.content;\n  inTok = (r.usage || {}).prompt_tokens || 0; outTok = (r.usage || {}).completion_tokens || 0;\n} else {\n  err = 'all providers failed: ' + JSON.stringify(r.error || r).slice(0, 200);\n}\nlet data = null, valid = false;\nif (text) {\n  try { data = JSON.parse(text.trim().replace(/^```(json)?\\s*/, '').replace(/```$/, '')); valid = true; }\n  catch (e) { err = 'invalid JSON'; }\n}\nif (valid) for (const k of (p.schema.required || [])) if (!(k in data)) { valid = false; err = 'missing key ' + k; }\nif (p.sensitive && err) err = err.split(':')[0];   // exam data: never keep provider text\nreturn [{ json: { ok: valid, data: valid ? data : null, provider, model, in_tok: inTok, out_tok: outTok,\n  error: valid ? null : err, ctx: p.ctx, db_id: p.db_id,\n  log: [new Date().toISOString(), p.workflow, p.prompt_name, p.prompt_version, provider || '', model || '',\n        inTok, outTok, valid ? 'TRUE' : 'FALSE', valid ? '' : String(err)] } }];"
+      },
+      "id": "34fa4190-872b-52d7-8c37-0191e8d9cfc2",
+      "name": "Tag Normalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.db_id }}/values/llm_calls!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [$json.log] }) }}"
+      },
+      "id": "1adaabe0-55b1-58f7-b079-0ffe2b376127",
+      "name": "Tag Log to llm_calls",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3120,
+        360
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('Tag Normalize').first().json; delete r.log; return [{ json: r }];"
+      },
+      "id": "14a7d4bc-fe55-5b0b-9f13-ba230f8fc36f",
+      "name": "Tag Return",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        360
+      ]
+    }
+  ],
+  "connections": {
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Load blueprint + bank",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load blueprint + bank": {
+      "main": [
+        [
+          {
+            "node": "Build slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build slots": {
+      "main": [
+        [
+          {
+            "node": "Fill call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fill call": {
+      "main": [
+        [
+          {
+            "node": "Fill Prep",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store fill + tag call": {
+      "main": [
+        [
+          {
+            "node": "Tag Prep",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate paper": {
+      "main": [
+        [
+          {
+            "node": "Needs repair?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs repair?": {
+      "main": [
+        [
+          {
+            "node": "Repair fill call",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Render paper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Repair fill call": {
+      "main": [
+        [
+          {
+            "node": "Fill Prep",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render paper": {
+      "main": [
+        [
+          {
+            "node": "Save to RESTRICTED folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to RESTRICTED folder": {
+      "main": [
+        [
+          {
+            "node": "Log paper (DRAFT)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "From M2": {
+      "main": [
+        [
+          {
+            "node": "Faculty: new question paper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Faculty: new question paper": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log paper (DRAFT)": {
+      "main": [
+        [
+          {
+            "node": "Safe result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fill Prep": {
+      "main": [
+        [
+          {
+            "node": "Fill Gemini primary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fill Gemini primary": {
+      "main": [
+        [
+          {
+            "node": "Fill Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fill Gemini secondary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fill Normalize": {
+      "main": [
+        [
+          {
+            "node": "Fill Log to llm_calls",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fill Log to llm_calls": {
+      "main": [
+        [
+          {
+            "node": "Fill Return",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fill Gemini secondary": {
+      "main": [
+        [
+          {
+            "node": "Fill Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fill Groq allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fill Groq allowed?": {
+      "main": [
+        [
+          {
+            "node": "Fill Groq fallback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fill Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fill Groq fallback": {
+      "main": [
+        [
+          {
+            "node": "Fill Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fill Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fill Return": {
+      "main": [
+        [
+          {
+            "node": "Store fill + tag call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Prep": {
+      "main": [
+        [
+          {
+            "node": "Tag Gemini primary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Gemini primary": {
+      "main": [
+        [
+          {
+            "node": "Tag Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tag Gemini secondary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Normalize": {
+      "main": [
+        [
+          {
+            "node": "Tag Log to llm_calls",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Log to llm_calls": {
+      "main": [
+        [
+          {
+            "node": "Tag Return",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Gemini secondary": {
+      "main": [
+        [
+          {
+            "node": "Tag Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tag Groq allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Groq allowed?": {
+      "main": [
+        [
+          {
+            "node": "Tag Groq fallback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tag Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Groq fallback": {
+      "main": [
+        [
+          {
+            "node": "Tag Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tag Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Return": {
+      "main": [
+        [
+          {
+            "node": "Validate paper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "db7f0a74-71fb-45f4-9170-7a966df67535",
+  "activeVersionId": "db7f0a74-71fb-45f4-9170-7a966df67535",
+  "versionCounter": 1,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

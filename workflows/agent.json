@@ -1,0 +1,1010 @@
+{
+  "id": "viit06agentchat0",
+  "name": "VIIT Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "mode": "hostedChat",
+        "initialMessages": "Hi! I'm the VIIT Academic Content assistant (synthetic demo).\nI can start a lesson plan, question paper, lecture material + quiz or resource search, check a syllabus or the status of earlier requests.",
+        "options": {
+          "title": "VIIT Agent",
+          "subtitle": "AI drafts, rules check, HoD approves",
+          "inputPlaceholder": "e.g. What's the status of TST101-S2-v25?"
+        }
+      },
+      "id": "ffc57a0e-f6cb-5d06-8cfd-9098d5af77ec",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -500,
+        0
+      ],
+      "webhookId": "345ef600-7dc7-5caf-8674-c090d3e3e278"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('When chat message received').first().json.chatInput }}",
+        "needsFallback": true,
+        "options": {
+          "systemMessage": "You are the VIIT Academic Content assistant for faculty (synthetic demo data only).\n\nYou do NOT write lesson plans, question papers, notes, quizzes or resource lists yourself, you never\napprove anything, and you never show question-paper text. You only:\n1. Work out which tool fits the request.\n2. Ask for missing details, one short question at a time: faculty email, course code, unit (1-5),\n   optional topic, extraction id. Course codes: SYN-CS301 (all modules) and TST101 (lesson plans).\n3. Call the tool and give the faculty what it returns, plus one sentence on what happens next:\n   the faculty reviews the AI draft on that form (rules are checked by code), then the HoD approves,\n   requests changes or rejects by email. Nothing is released without HoD approval.\n\nTools: Lesson plan (M1), Question paper (M2), Lecture + quiz (M3), Resources (M4) return a\npre-filled form link. Syllabus verify (S1) reports a syllabus extraction's status and gaps (the\nverification link is emailed to the faculty, never given here). Lesson plan S2 checks whether a\nverified syllabus can start a lesson plan and gives its form link. Check status reports status, HoD\ncomments and document links of earlier requests.\n\nRules: never invent or guess the faculty email, course code, unit or extraction id: if the faculty has not typed it in this chat, ask for it before calling a tool. Never invent links, ids, statuses or dates; only repeat what a tool returned. Keep answers\nshort and plain.\n",
+          "maxIterations": 6
+        }
+      },
+      "id": "061ced42-1848-5314-a622-c9ea483436d7",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        300,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('When chat message received').first().json.chatInput }}",
+        "options": {
+          "systemMessage": "You are the VIIT Academic Content assistant for faculty (synthetic demo data only).\n\nYou do NOT write lesson plans, question papers, notes, quizzes or resource lists yourself, you never\napprove anything, and you never show question-paper text. You only:\n1. Work out which tool fits the request.\n2. Ask for missing details, one short question at a time: faculty email, course code, unit (1-5),\n   optional topic, extraction id. Course codes: SYN-CS301 (all modules) and TST101 (lesson plans).\n3. Call the tool and give the faculty what it returns, plus one sentence on what happens next:\n   the faculty reviews the AI draft on that form (rules are checked by code), then the HoD approves,\n   requests changes or rejects by email. Nothing is released without HoD approval.\n\nTools: Lesson plan (M1), Question paper (M2), Lecture + quiz (M3), Resources (M4) return a\npre-filled form link. Syllabus verify (S1) reports a syllabus extraction's status and gaps (the\nverification link is emailed to the faculty, never given here). Lesson plan S2 checks whether a\nverified syllabus can start a lesson plan and gives its form link. Check status reports status, HoD\ncomments and document links of earlier requests.\n\nRules: never invent or guess the faculty email, course code, unit or extraction id: if the faculty has not typed it in this chat, ask for it before calling a tool. Never invent links, ids, statuses or dates; only repeat what a tool returned. Keep answers\nshort and plain.\n",
+          "maxIterations": 6
+        }
+      },
+      "id": "7624964e-fa02-5ae4-8f99-cf5cee103633",
+      "name": "AI Agent (Groq backup)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        700,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "50b2f138-a3fc-593a-8160-569b20d8986a",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        140,
+        260
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "viitCredGemini01",
+          "name": "VIIT Gemini"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "e1bbeaa7-6466-539b-adaa-7d165d59937d",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        280,
+        260
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "viitCredGroq0001",
+          "name": "VIIT Groq"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('When chat message received').first().json.sessionId }}",
+        "contextWindowLength": 10
+      },
+      "id": "8681a343-e7f7-5111-bfb5-4ecc95b48c2c",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        420,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Start a lesson plan + course file (M1). Returns a pre-filled form link; the faculty may upload a syllabus PDF there.",
+        "workflowId": {
+          "__rl": true,
+          "value": "viit08agentlink0",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "module": "m1",
+            "unit": "",
+            "topic": "",
+            "faculty_email": "={{ $fromAI('faculty_email', \"faculty email address\", 'string') }}",
+            "course_code": "={{ $fromAI('course_code', \"course code: SYN-CS301 or TST101\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false,
+          "schema": [
+            {
+              "id": "module",
+              "displayName": "module",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "unit",
+              "displayName": "unit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "faculty_email",
+              "displayName": "faculty_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "course_code",
+              "displayName": "course_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ]
+        }
+      },
+      "id": "45c41764-59c8-576d-a363-c1e6179303c6",
+      "name": "Lesson plan (M1)",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Start a question paper from the exam blueprint (M2, restricted). Returns a form link. Never shows paper text.",
+        "workflowId": {
+          "__rl": true,
+          "value": "viit08agentlink0",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "module": "m2",
+            "unit": "",
+            "topic": "",
+            "faculty_email": "={{ $fromAI('faculty_email', \"faculty email address\", 'string') }}",
+            "course_code": "={{ $fromAI('course_code', \"course code: SYN-CS301\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false,
+          "schema": [
+            {
+              "id": "module",
+              "displayName": "module",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "unit",
+              "displayName": "unit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "faculty_email",
+              "displayName": "faculty_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "course_code",
+              "displayName": "course_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ]
+        }
+      },
+      "id": "c14870ad-d3f6-5e86-9a67-871f3a8bfd02",
+      "name": "Question paper (M2)",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        710,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Start lecture notes, slide outline and a grounded quiz for one unit (M3). Returns a form link.",
+        "workflowId": {
+          "__rl": true,
+          "value": "viit08agentlink0",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "module": "m3",
+            "faculty_email": "={{ $fromAI('faculty_email', \"faculty email address\", 'string') }}",
+            "course_code": "={{ $fromAI('course_code', \"course code: SYN-CS301\", 'string') }}",
+            "unit": "={{ $fromAI('unit', \"unit number 1-5\", 'string') }}",
+            "topic": "={{ $fromAI('topic', \"optional topic focus, empty if none\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false,
+          "schema": [
+            {
+              "id": "module",
+              "displayName": "module",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "faculty_email",
+              "displayName": "faculty_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "course_code",
+              "displayName": "course_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "unit",
+              "displayName": "unit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ]
+        }
+      },
+      "id": "3fe0d581-92d3-5038-b85a-1a4ba83d7e7f",
+      "name": "Lecture + quiz (M3)",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        860,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Find and rank open resources for one unit or all units (M4). Returns a form link.",
+        "workflowId": {
+          "__rl": true,
+          "value": "viit08agentlink0",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "module": "m4",
+            "topic": "",
+            "faculty_email": "={{ $fromAI('faculty_email', \"faculty email address\", 'string') }}",
+            "course_code": "={{ $fromAI('course_code', \"course code: SYN-CS301\", 'string') }}",
+            "unit": "={{ $fromAI('unit', \"unit number 1-5 or 'All units'\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false,
+          "schema": [
+            {
+              "id": "module",
+              "displayName": "module",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "faculty_email",
+              "displayName": "faculty_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "course_code",
+              "displayName": "course_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "unit",
+              "displayName": "unit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ]
+        }
+      },
+      "id": "78a9943b-6042-5e48-ad4a-678ad47e4e07",
+      "name": "Resources (M4)",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1010,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Status and gaps of a syllabus extraction (S1). The verification link is emailed to the faculty, never returned here.",
+        "workflowId": {
+          "__rl": true,
+          "value": "viit09agents1s20",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "action": "s1_status",
+            "extraction_id": "={{ $fromAI('extraction_id', \"syllabus extraction id, e.g. SX-TST101-...; empty to list recent ones\", 'string') }}",
+            "faculty_email": "={{ $fromAI('faculty_email', \"faculty email address\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false,
+          "schema": [
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "extraction_id",
+              "displayName": "extraction_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "faculty_email",
+              "displayName": "faculty_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ]
+        }
+      },
+      "id": "d6bc6fff-e356-5eee-9531-b3534c5171a5",
+      "name": "Syllabus verify (S1)",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1160,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Check whether a VERIFIED syllabus extraction can start a lesson plan (S2) and return its form link.",
+        "workflowId": {
+          "__rl": true,
+          "value": "viit09agents1s20",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "action": "s2_check",
+            "extraction_id": "={{ $fromAI('extraction_id', \"syllabus extraction id\", 'string') }}",
+            "faculty_email": "={{ $fromAI('faculty_email', \"faculty email address\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false,
+          "schema": [
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "extraction_id",
+              "displayName": "extraction_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "faculty_email",
+              "displayName": "faculty_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ]
+        }
+      },
+      "id": "61d2db2b-e5d9-585c-9d68-f29b944d38ee",
+      "name": "Lesson plan S2",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1310,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Status, HoD comment and document links of earlier requests (lesson plans incl. S2, papers, quizzes, resources, syllabus extractions). Input: an item id or course code, or empty for the latest items.",
+        "workflowId": {
+          "__rl": true,
+          "value": "viit07agentstat0",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "query": "={{ $fromAI('query', \"item id or course code; empty for all\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false,
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ]
+        }
+      },
+      "id": "2f0549e5-0f0a-53c6-aa67-276a285c4dd0",
+      "name": "Check status",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1460,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "c6821c5c-c624-58f4-a613-0833bb2b0f10",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1000,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.db_id }}/values/llm_calls!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), 'AGENT', 'agent_chat', 3, $('AI Agent (Groq backup)').isExecuted ? 'groq' : 'gemini (groq fallback)', $('AI Agent (Groq backup)').isExecuted ? 'openai/gpt-oss-120b' : 'gemini-3.5-flash-lite', '', '', ($('AI Agent (Groq backup)').isExecuted ? $('AI Agent (Groq backup)') : $('AI Agent')).first().json.output ? 'TRUE' : 'FALSE', $('AI Agent (Groq backup)').isExecuted ? 'gemini agent failed, groq backup answered' : '' ]] }) }}"
+      },
+      "id": "4b19414f-b18a-539c-93c6-627d2e41622f",
+      "name": "Log to llm_calls",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const g = $('AI Agent (Groq backup)').isExecuted ? $('AI Agent (Groq backup)').first().json : $('AI Agent').first().json;\nreturn [{ json: { output: g.output || 'Sorry, both AI models are unavailable right now. Please try again in a minute.' } }];"
+      },
+      "id": "afa58f5a-ef12-50b6-b6b4-cbdf51c43ca9",
+      "name": "Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## VIIT Agent (faculty chat)\nFaculty ask in plain language; the agent picks a tool and replies with a **pre-filled form link** or a **status**. Gemini Flash-Lite answers; Groq is the fallback (built-in, plus a backup agent on the error path).\n\n**Rules**\n- It **never approves** anything and never writes academic content itself.\n- It **never shows question-paper text**.\n- Faculty review the AI draft on the form; the **HoD approves by email** (Approve / Request changes / Reject + comment).\n- Synthetic data only until go-live; every turn is logged to llm_calls.",
+        "height": 300,
+        "width": 600,
+        "color": 5
+      },
+      "id": "01d5c02c-50fb-50f1-a1be-ec118d653a79",
+      "name": "About this agent",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const sd = $getWorkflowStaticData('global');\nconst day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });\nif (sd.day !== day) { sd.day = day; sd.count = 0; }\nconst limit = 100;\nif (sd.count >= limit) return [{ json: { ok: false, count: sd.count, limit } }];\nsd.count += 1;\nreturn [{ json: { ok: true, count: sd.count, limit } }];"
+      },
+      "id": "04906cd9-baf0-5285-9ce9-c7d43c79ac93",
+      "name": "Daily limit (100/day)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "90624921-eefc-5971-af76-324cb0e3f2e4",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "5126f4d9-3a80-5d28-a55f-67265340da29",
+      "name": "Under the limit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -110,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { output: 'This public demo has reached its limit of 100 AI requests for today. Please try again tomorrow (the limit resets at midnight IST).' } }];"
+      },
+      "id": "ebefacf8-3773-5ca1-be63-99d290583117",
+      "name": "Limit reached",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        120,
+        -200
+      ]
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Daily limit (100/day)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily limit (100/day)": {
+      "main": [
+        [
+          {
+            "node": "Under the limit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Under the limit?": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Limit reached",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent (Groq backup)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Log to llm_calls",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to llm_calls": {
+      "main": [
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent (Groq backup)": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 1
+          },
+          {
+            "node": "AI Agent (Groq backup)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          },
+          {
+            "node": "AI Agent (Groq backup)",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lesson plan (M1)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "AI Agent (Groq backup)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Question paper (M2)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "AI Agent (Groq backup)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lecture + quiz (M3)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "AI Agent (Groq backup)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resources (M4)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "AI Agent (Groq backup)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Syllabus verify (S1)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "AI Agent (Groq backup)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lesson plan S2": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "AI Agent (Groq backup)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check status": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "AI Agent (Groq backup)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

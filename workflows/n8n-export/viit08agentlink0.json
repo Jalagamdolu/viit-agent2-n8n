@@ -1,0 +1,85 @@
+{
+  "updatedAt": "2026-12-01T12:25:38.460Z",
+  "createdAt": "2026-12-01T12:25:38.460Z",
+  "id": "viit08agentlink0",
+  "name": "08 Agent tool: pre-filled form link (sub-workflow)",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "module"
+            },
+            {
+              "name": "faculty_email"
+            },
+            {
+              "name": "course_code"
+            },
+            {
+              "name": "unit"
+            },
+            {
+              "name": "topic"
+            }
+          ]
+        }
+      },
+      "id": "0235c38e-4933-5a8f-aac0-ed881b07ae1b",
+      "name": "From agent",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const SPEC = {\"m1\": {\"url\": \"http://localhost:5678/form/9b084d97-ca73-5091-b67f-a5b69259ac38\", \"fields\": {\"faculty_email\": \"Faculty email\", \"course_code\": \"Course code\"}, \"allowed\": {\"course_code\": [\"SYN-CS301\", \"TST101\"]}, \"required\": [\"faculty_email\", \"course_code\"]}, \"m2\": {\"url\": \"http://localhost:5678/form/05c459ac-5921-5ac3-b9be-4afc05590082\", \"fields\": {\"faculty_email\": \"Faculty email\", \"course_code\": \"Course code\"}, \"allowed\": {\"course_code\": [\"SYN-CS301\"]}, \"required\": [\"faculty_email\", \"course_code\"]}, \"m3\": {\"url\": \"http://localhost:5678/form/9a6f91bd-d7cb-5c91-9f2f-1bdca387626f\", \"fields\": {\"faculty_email\": \"Faculty email\", \"course_code\": \"Course code\", \"unit\": \"Unit\", \"topic\": \"Topic focus (optional)\"}, \"allowed\": {\"course_code\": [\"SYN-CS301\"], \"unit\": [\"1\", \"2\", \"3\", \"4\", \"5\"]}, \"required\": [\"faculty_email\", \"course_code\", \"unit\"]}, \"m4\": {\"url\": \"http://localhost:5678/form/4761263a-c691-50f0-a7ca-673b453bb2be\", \"fields\": {\"faculty_email\": \"Faculty email\", \"course_code\": \"Course code\", \"unit\": \"Unit\"}, \"allowed\": {\"course_code\": [\"SYN-CS301\"], \"unit\": [\"1\", \"2\", \"3\", \"4\", \"5\", \"All units\"]}, \"required\": [\"faculty_email\", \"course_code\", \"unit\"]}};\nconst a = $input.first().json; const s = SPEC[a.module];\nif (!s) return [{ json: { response: 'Unknown module' } }];\nconst v = k => String(a[k] ?? '').trim();\nconst errs = [];\nif (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(v('faculty_email'))) errs.push('a valid faculty email');\nfor (const k of s.required) if (k !== 'faculty_email' && !v(k)) errs.push(k);\nfor (const [k, vals] of Object.entries(s.allowed)) if (v(k) && !vals.includes(v(k))) errs.push(`${k} must be one of: ${vals.join(', ')}`);\nif (errs.length) return [{ json: { response: 'Missing or invalid: ' + errs.join('; ') + '. Ask the faculty for it.' } }];\nconst qs = Object.entries(s.fields).filter(([k]) => v(k)).map(([k, label]) => encodeURIComponent(label) + '=' + encodeURIComponent(v(k))).join('&');\nreturn [{ json: { response: `Pre-filled form (faculty reviews the AI draft there, then it goes to the HoD): ${s.url}?${qs}` } }];"
+      },
+      "id": "69004ba7-e0b6-5d5d-8980-e43054751827",
+      "name": "Build link",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "From agent": {
+      "main": [
+        [
+          {
+            "node": "Build link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "aab352d2-d9d7-4e55-bd1c-54dc7227e924",
+  "activeVersionId": "aab352d2-d9d7-4e55-bd1c-54dc7227e924",
+  "versionCounter": 1,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

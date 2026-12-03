@@ -1,0 +1,6 @@
+course_code,co_id,statement,bloom
+SYN-CS301,CO1,Analyse algorithm complexity and implement linked lists,L3
+SYN-CS301,CO2,Apply stacks and queues to expression and scheduling problems,L3
+SYN-CS301,CO3,"Construct and traverse binary trees, BSTs, AVL trees and heaps",L3
+SYN-CS301,CO4,"Apply graph traversal, MST and shortest-path algorithms",L3
+SYN-CS301,CO5,"Compare searching, sorting and hashing techniques",L4

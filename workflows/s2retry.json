@@ -1,0 +1,465 @@
+{
+  "id": "viitS2docretry00",
+  "name": "S2c Scheduled Doc retry (every 15 min, max 3 per plan)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "9dac6c01-5bcc-5d00-bf5a-0f39eda2fb96",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        -160
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "8ae42f93-a30c-59fa-918b-0297887dc7c7",
+      "name": "Run now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "651dc49c-381a-5d5e-9b2e-75e48c4cc7e3",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.db_id }}/values:batchGet?ranges=s2_lesson_plans&ranges=s2_run_log",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "2197e549-b0ae-55c4-93f3-7c2a91969a67",
+      "name": "Read status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\nconst T = tables($json); const last = {};\nfor (const r of T.s2_lesson_plans) last[r.plan_id] = r;\nconst out = [];\nfor (const [pid, r] of Object.entries(last)) {\n  if (r.status !== 'DOC_FAILED') continue;\n  const ev = T.s2_run_log.filter(l => l.plan_id === pid);\n  const attempts = ev.filter(l => l.event === 'DOC_RETRY_ATTEMPT').length;\n  const gaveUp = ev.some(l => l.event === 'DOC_RETRY_GAVE_UP');\n  if (gaveUp) continue;\n  out.push({ json: { plan_id: pid, extraction_id: r.extraction_id, faculty_email: r.faculty_email,\n                     attempt: attempts + 1, give_up: attempts >= 3 } });\n}\nreturn out.length ? out : [{ json: { none: true } }];"
+      },
+      "id": "4d153bfd-0534-58d0-94a5-a7e7f19aa079",
+      "name": "Pick plans (code)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9874606a-dee3-50aa-b9a5-aaa44272b700",
+              "leftValue": "={{ !$json.none }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "dade4d88-8fe3-552b-92d6-fc47cd1084e9",
+      "name": "Anything to do?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f657d8ff-1dc6-546d-9bda-ebe8bf453a30",
+              "leftValue": "={{ $json.give_up }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "0428b9ab-e29b-570b-acf6-b57e59adc44f",
+      "name": "Give up?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $json.extraction_id, $json.plan_id, $json.faculty_email, 'DOC_RETRY_ATTEMPT', 'scheduled retry ' + $json.attempt + ' of 3' ]] }) }}"
+      },
+      "id": "a2a89061-fa21-53e8-9742-3e969b676ece",
+      "name": "Log attempt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "46e451f7-06c1-50ea-924e-32851275ca4f",
+              "name": "plan_id",
+              "type": "string",
+              "value": "={{ $('Give up?').item.json.plan_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "91dca92e-16cb-5ddb-963c-82f9a2bd473b",
+      "name": "Plan id for S2b",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viitS2docgen0000",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "a239009b-c102-5e12-b464-010b70a97608",
+      "name": "Run S2b",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1920,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Get config').first().json.cfg.hod_email }}",
+        "subject": "={{ 'VIIT S2: Doc generation failed 3 times for ' + $json.plan_id }}",
+        "emailType": "html",
+        "message": "={{ '<p>The approved lesson plan <b>' + $json.plan_id + '</b> still has no Google Doc after 3 scheduled retries (status DOC_FAILED). The HoD approval is kept.</p><p>Fix the cause (Drive access/folder), then run S2b manually with this plan id. No further automatic retries or mails for this plan.</p>' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "7d55056a-c073-5ad1-bb95-a738adc045ac",
+      "name": "Alert HoD/ops",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2160,
+        0
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "viitCredGmail001",
+          "name": "VIIT Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "30dce1c9-c259-551b-9cfa-20800e615346",
+              "name": "plan_id",
+              "type": "string",
+              "value": "={{ $('Give up?').item.json.plan_id }}"
+            },
+            {
+              "id": "6a429896-613e-581c-a3af-3232fc54a159",
+              "name": "extraction_id",
+              "type": "string",
+              "value": "={{ $('Give up?').item.json.extraction_id }}"
+            },
+            {
+              "id": "165d69c6-f54c-58aa-94b8-6dd242a61098",
+              "name": "faculty_email",
+              "type": "string",
+              "value": "={{ $('Give up?').item.json.faculty_email }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "54fbe295-6942-5c5d-b786-2a11253b72f8",
+      "name": "Gave-up row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/s2_run_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), $execution.id, $json.extraction_id, $json.plan_id, $json.faculty_email, 'DOC_RETRY_GAVE_UP', '3 scheduled retries failed; alert mail sent once' ]] }) }}"
+      },
+      "id": "f5e9d9eb-0382-5430-a41c-e901b10ac2d9",
+      "name": "Log gave up",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Read status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read status": {
+      "main": [
+        [
+          {
+            "node": "Pick plans (code)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick plans (code)": {
+      "main": [
+        [
+          {
+            "node": "Anything to do?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything to do?": {
+      "main": [
+        [
+          {
+            "node": "Give up?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Give up?": {
+      "main": [
+        [
+          {
+            "node": "Alert HoD/ops",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log attempt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert HoD/ops": {
+      "main": [
+        [
+          {
+            "node": "Gave-up row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gave-up row": {
+      "main": [
+        [
+          {
+            "node": "Log gave up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log attempt": {
+      "main": [
+        [
+          {
+            "node": "Plan id for S2b",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan id for S2b": {
+      "main": [
+        [
+          {
+            "node": "Run S2b",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

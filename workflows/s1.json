@@ -1,0 +1,1766 @@
+{
+  "id": "viitS1syllabus00",
+  "name": "S1 Syllabus Extraction (Workflow 1)",
+  "nodes": [
+    {
+      "parameters": {
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1ah5JbHTn1khUt6I3MqfYh5BlSYRdJFvG",
+          "mode": "id"
+        },
+        "event": "fileCreated",
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9dc24dc1-1d70-5c9c-8332-ce9da781938f",
+      "name": "Drive: new syllabus",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -200
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "viit-s1-syllabus",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "d22c963f-1e77-552b-879a-c9648f3fb0ad",
+      "name": "Webhook: new syllabus",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "8264968c-5586-5f1d-b852-ddecb5687160",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "viitCredS1Hook01",
+          "name": "VIIT S1 webhook token"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "01338b96-097c-5c2d-bfa2-1d69af603dbd",
+      "name": "Test run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5a7552ef-8f02-5e3e-aaae-905c05bfd3ed",
+              "name": "source",
+              "type": "string",
+              "value": "drive"
+            },
+            {
+              "id": "a27d1ae4-61da-5909-9a08-7c5fe43a79cc",
+              "name": "file_id",
+              "type": "string",
+              "value": "={{ $json.id }}"
+            },
+            {
+              "id": "bfdc28da-2c16-5415-b8dd-814140da6a6d",
+              "name": "file_name",
+              "type": "string",
+              "value": "={{ $json.name }}"
+            },
+            {
+              "id": "70fb3299-d363-5371-9ebe-7cd9d29b05d7",
+              "name": "faculty_email",
+              "type": "string",
+              "value": "={{ ($json.lastModifyingUser || {}).emailAddress || (($json.owners || [])[0] || {}).emailAddress || '' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "29efa5e6-653e-5104-ab4d-0713032b255b",
+      "name": "From Drive",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "661f2f0d-6b53-52a5-8287-cfd17c958bcb",
+              "name": "source",
+              "type": "string",
+              "value": "webhook"
+            },
+            {
+              "id": "7849446b-fe04-5caf-9667-75f79fb89f57",
+              "name": "file_id",
+              "type": "string",
+              "value": "={{ $json.body.file_id }}"
+            },
+            {
+              "id": "24e0a948-21c3-5f85-b1e4-ffe7fedc982e",
+              "name": "file_name",
+              "type": "string",
+              "value": "={{ $json.body.file_name || '' }}"
+            },
+            {
+              "id": "e9739354-983f-5b58-8364-f52e59d44d63",
+              "name": "faculty_email",
+              "type": "string",
+              "value": "={{ $json.body.faculty_email }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8d6945c6-e8d6-5c82-8c00-be4776c40c45",
+      "name": "From webhook",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dc512167-4096-537a-917e-91cf447750f1",
+              "name": "source",
+              "type": "string",
+              "value": "test"
+            },
+            {
+              "id": "95945e9e-309b-56e9-9d9f-015ef207b4a0",
+              "name": "file_id",
+              "type": "string",
+              "value": "11boCo-RNay3I53Aq-aR1gfLocSwBrNDv"
+            },
+            {
+              "id": "bb0d26aa-529a-5bfd-b12e-0055fe0eac87",
+              "name": "file_name",
+              "type": "string",
+              "value": "TST101_syllabus.pdf"
+            },
+            {
+              "id": "07af5ab2-86c2-53ab-9820-b71b7ed9c666",
+              "name": "faculty_email",
+              "type": "string",
+              "value": "faculty@example.edu"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0173ea3d-6ef2-5391-9dc4-24ef79e2e0d5",
+      "name": "Test input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bd897de6-d1fb-585f-ad83-4bc1e182b58e",
+              "name": "source",
+              "type": "string",
+              "value": "={{ $json.source }}"
+            },
+            {
+              "id": "76847a30-6f70-543d-b396-d4227aa9cd19",
+              "name": "file_id",
+              "type": "string",
+              "value": "={{ String($json.file_id || '').trim() }}"
+            },
+            {
+              "id": "94e31108-16a9-535c-ad00-d18c9bc48783",
+              "name": "file_name",
+              "type": "string",
+              "value": "={{ $json.file_name }}"
+            },
+            {
+              "id": "2f1a8b3c-d3a0-57ee-901e-db82a97a370a",
+              "name": "faculty_email",
+              "type": "string",
+              "value": "={{ String($json.faculty_email || '').trim().toLowerCase() }}"
+            },
+            {
+              "id": "23f0c6d9-2a07-5077-a131-27e1d1261147",
+              "name": "notify_mode",
+              "type": "string",
+              "value": "dry_run"
+            },
+            {
+              "id": "7fda3bb1-4de5-5cd1-bd60-aee23c3142be",
+              "name": "verify_hours",
+              "type": "number",
+              "value": 48
+            },
+            {
+              "id": "46d9d382-c5a9-55b3-9da9-09b99b766dd4",
+              "name": "expires_at",
+              "type": "string",
+              "value": "={{ $now.toUTC().plus({ hours: 48 }).toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5a60e590-30f7-5345-bae8-c196d9f0675e",
+      "name": "Request",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "e9ec776b-2155-50e3-a4de-1211145fe9ab",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.db_id }}/values:batchGet?ranges=faculty_directory&ranges=ingest_log",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "a22a7b5f-2ad6-54a8-8d84-da2c474f25a4",
+      "name": "Read directory + log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "769109fa-ab81-515c-8aab-184c45de3c27",
+              "leftValue": "={{ (($json.valueRanges[0].values || []).slice(1)).some(r => String(r[0]).toLowerCase() === $('Request').first().json.faculty_email && String(r[4]).toUpperCase() === 'TRUE') && /^[A-Za-z0-9_-]{10,}$/.test($('Request').first().json.file_id) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "d1c92834-1b8b-5fcc-b223-4319b5ffedd9",
+      "name": "Known faculty + valid id?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/ingest_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [ [ new Date().toISOString(), $execution.id, $('Request').first().json.source, $('Request').first().json.file_id, $('Request').first().json.file_name, $('Request').first().json.faculty_email, 'REJECTED_IDENTITY', 'faculty email not in faculty_directory, inactive, or bad file id' ] ] }) }}"
+      },
+      "id": "06728bd6-b88f-5e66-a456-58e80e81134c",
+      "name": "Log REJECTED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "45f2ff6b-4625-5da7-85f3-fe4687f150d1",
+              "leftValue": "={{ ((rows) => rows.length > 0 && rows[rows.length - 1][6] !== 'FAILED')(($('Read directory + log').first().json.valueRanges[1].values || []).slice(1).filter(r => r[3] === $('Request').first().json.file_id && !['DUPLICATE', 'REJECTED_IDENTITY'].includes(r[6]))) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "46364c21-4d90-5b75-80aa-04eedc5e2a5b",
+      "name": "Already processed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/ingest_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [ [ new Date().toISOString(), $execution.id, $('Request').first().json.source, $('Request').first().json.file_id, $('Request').first().json.file_name, $('Request').first().json.faculty_email, 'DUPLICATE', 'file already processed; skipped' ] ] }) }}"
+      },
+      "id": "1be9a0f1-3da5-522e-bc58-a75e2600f67a",
+      "name": "Log DUPLICATE",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        -260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/ingest_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [ [ new Date().toISOString(), $execution.id, $('Request').first().json.source, $('Request').first().json.file_id, $('Request').first().json.file_name, $('Request').first().json.faculty_email, 'RECEIVED', '' ] ] }) }}"
+      },
+      "id": "4c0b37f2-0ade-5eaa-bd8f-2bde66181ab0",
+      "name": "Log RECEIVED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('Request').first().json.file_id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "id": "e82c5b10-274f-5cf1-afbf-f0ff268b34f2",
+      "name": "Download PDF",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2400,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b8481313-fb5d-5f59-a9f0-e9169f451d81",
+              "leftValue": "={{ ($binary.data || {}).mimeType === 'application/pdf' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "b457136f-fb20-5392-86b4-e5c8b58d0c8c",
+      "name": "Is a PDF?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "binaryToPropery",
+        "destinationKey": "pdf_b64",
+        "options": {}
+      },
+      "id": "da885f59-8714-56ea-b37d-99fcf2ea0b46",
+      "name": "PDF to base64",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        2880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "795f1cd0-f20e-514d-84a4-bdfc1613d1a0",
+              "name": "db_id",
+              "type": "string",
+              "value": "={{ $('Get config').first().json.db_id }}"
+            },
+            {
+              "id": "ac5de347-5f93-53e5-898f-2a0e130a3993",
+              "name": "cfg",
+              "type": "object",
+              "value": "={{ $('Get config').first().json.cfg }}"
+            },
+            {
+              "id": "36c8c04e-f8fe-5c69-9d42-b69174887f15",
+              "name": "workflow",
+              "type": "string",
+              "value": "S1"
+            },
+            {
+              "id": "2eedd033-b4c8-5012-a658-79a0caaa8b1a",
+              "name": "prompt_name",
+              "type": "string",
+              "value": "syllabus_full_extract"
+            },
+            {
+              "id": "a33aad8b-e116-5fa8-8c76-7a9690eb137c",
+              "name": "prompt_version",
+              "type": "number",
+              "value": 2
+            },
+            {
+              "id": "2f28401f-428e-5dbe-b69b-95b5936abace",
+              "name": "system",
+              "type": "string",
+              "value": "You extract a university course syllabus from the attached PDF into JSON for a faculty member to verify.\n\nCopy only what is printed. Never guess, infer or fill in academic details.\n- If a field is not printed, set it to null (or an empty list) AND add its name to missing_fields.\n  Field names: course_code, course_name, department, semester, total_hours_printed, units,\n  course_outcomes, textbooks, reference_books.\n- units: one entry per printed unit, in order. title as printed. hours_printed = the hours printed for\n  the unit (null if none). co = the CO id printed for the unit (null if none).\n- topics: EVERY individual topic is its own entry. Syllabi often print a unit's topics on one line\n  separated by commas, semicolons, full stops, dashes or \"and\"-lists of distinct subjects. Split them:\n  \"Data models, Database architecture, ER modelling\" is THREE topics:\n  \"Data models\" | \"Database architecture\" | \"ER modelling\".\n  Keep a topic whole when the comma is inside one subject (e.g. \"Searching: linear, binary search\"\n  stays one topic). Copy each topic's wording exactly; do not add, merge, reword or reorder.\n  hours_printed for a topic = the hours printed next to THAT topic only; null if none is printed.\n  Never divide unit hours among topics.\n- course_outcomes: every printed CO with its id (e.g. \"CO1\") and statement, verbatim.\n- textbooks / reference_books: each entry as printed (authors, title, publisher, edition, year).\n- ambiguities: anything printed but unclear or contradictory (e.g. hours that do not add up, a topic\n  that could belong to two units, an unreadable line), with the field and a one-line issue.\nReturn JSON only, matching the schema.\n"
+            },
+            {
+              "id": "3ac3ef1b-70c4-507d-b87f-39e632ddd98c",
+              "name": "user",
+              "type": "string",
+              "value": "Extract the syllabus in the attached PDF. Use null and list in missing_fields anything not printed."
+            },
+            {
+              "id": "82fa7ac1-6304-5bb1-b782-8764860eb6a0",
+              "name": "schema",
+              "type": "object",
+              "value": "={\"type\": \"object\", \"required\": [\"course_code\", \"course_name\", \"department\", \"semester\", \"total_hours_printed\", \"units\", \"course_outcomes\", \"textbooks\", \"reference_books\", \"missing_fields\", \"ambiguities\"], \"properties\": {\"course_code\": {\"type\": [\"string\", \"null\"]}, \"course_name\": {\"type\": [\"string\", \"null\"]}, \"department\": {\"type\": [\"string\", \"null\"]}, \"semester\": {\"type\": [\"string\", \"null\"]}, \"total_hours_printed\": {\"type\": [\"integer\", \"null\"]}, \"units\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"unit_no\", \"title\", \"hours_printed\", \"topics\"], \"properties\": {\"unit_no\": {\"type\": \"integer\"}, \"title\": {\"type\": \"string\"}, \"hours_printed\": {\"type\": [\"integer\", \"null\"]}, \"co\": {\"type\": [\"string\", \"null\"]}, \"topics\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"topic\", \"hours_printed\"], \"properties\": {\"topic\": {\"type\": \"string\"}, \"hours_printed\": {\"type\": [\"integer\", \"null\"]}}}}}}}, \"course_outcomes\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"co_id\", \"statement\"], \"properties\": {\"co_id\": {\"type\": \"string\"}, \"statement\": {\"type\": \"string\"}}}}, \"textbooks\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"reference_books\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"missing_fields\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"ambiguities\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"field\", \"issue\"], \"properties\": {\"field\": {\"type\": \"string\"}, \"issue\": {\"type\": \"string\"}}}}}}"
+            },
+            {
+              "id": "2b12a263-ebfe-5922-94ac-b94eb41f3344",
+              "name": "sensitive",
+              "type": "boolean",
+              "value": false
+            },
+            {
+              "id": "c31861c6-0610-5f10-87ca-c1b579d25083",
+              "name": "pdf_b64",
+              "type": "string",
+              "value": "={{ $json.pdf_b64 }}"
+            },
+            {
+              "id": "7caaaf3a-1d75-54f6-a4d9-429aaafa0430",
+              "name": "ctx",
+              "type": "object",
+              "value": "={}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d9e07048-f648-58dd-923e-2c49d5cf28c6",
+      "name": "LLM request",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit02llmcall000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "e058dc50-134e-5d27-a0c1-be3283098dd4",
+      "name": "Gemini extraction (logged)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3360,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2ac22f4e-70b0-5f31-9db4-148726660d03",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "0779c354-1a34-577c-93ea-18e3f6ceda11",
+      "name": "Extraction ok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deterministic checks (no AI): required fields, hours arithmetic, CO references, duplicates.\nconst R = $('Request').first().json; const x = $json.data; const gaps = [];\nconst add = (field, kind, detail) => gaps.push({ field, kind, detail });\nfor (const f of ['course_code', 'course_name', 'department', 'semester', 'total_hours_printed'])\n  if (x[f] === null || x[f] === undefined || String(x[f]).trim() === '') add(f, 'missing', 'not printed in the syllabus');\nif (!x.units.length) add('units', 'missing', 'no units found');\nif (!x.course_outcomes.length) add('course_outcomes', 'missing', 'no course outcomes found');\nif (!x.textbooks.length) add('textbooks', 'missing', 'no textbooks listed');\nif (!x.reference_books.length) add('reference_books', 'missing', 'no reference books listed');\nfor (const m of x.missing_fields || []) if (!gaps.some(g => g.field === m)) add(m, 'missing', 'reported missing by extraction');\nfor (const a of x.ambiguities || []) add(a.field, 'ambiguous', a.issue);\nconst coIds = new Set(x.course_outcomes.map(c => c.co_id));\nlet topicHours = 0, unitHours = 0, topics = 0; const seen = new Set();\nfor (const u of x.units) {\n  const th = u.topics.reduce((s, t) => s + (Number.isInteger(t.hours_printed) ? t.hours_printed : 0), 0);\n  topics += u.topics.length; topicHours += th;\n  if (Number.isInteger(u.hours_printed)) unitHours += u.hours_printed; else add(`unit ${u.unit_no} hours`, 'missing', 'unit hours not printed');\n  if (u.topics.some(t => !Number.isInteger(t.hours_printed))) add(`unit ${u.unit_no} topic hours`, 'missing', 'some topic hours not printed');\n  else if (Number.isInteger(u.hours_printed) && th !== u.hours_printed) add(`unit ${u.unit_no} hours`, 'rule_failed', `topics add up to ${th} h, unit says ${u.hours_printed} h`);\n  if (u.co && !coIds.has(u.co)) add(`unit ${u.unit_no} co`, 'rule_failed', `${u.co} is not a listed course outcome`);\n  if (!u.co) add(`unit ${u.unit_no} co`, 'missing', 'unit -> CO mapping not printed');\n  for (const t of u.topics) { const k = t.topic.toLowerCase(); if (seen.has(k)) add(`unit ${u.unit_no} topics`, 'rule_failed', `duplicate topic \"${t.topic}\"`); seen.add(k); }\n}\nif (Number.isInteger(x.total_hours_printed) && unitHours && unitHours !== x.total_hours_printed)\n  add('total_hours_printed', 'rule_failed', `units add up to ${unitHours} h, syllabus says ${x.total_hours_printed} h`);\nconst id = 'SX-' + (x.course_code || 'UNKNOWN') + '-' + $now.toUTC().toFormat('yyyyLLddHHmmss');\nconst ts = new Date().toISOString();\nconst row = [id, ts, R.file_id, R.file_name, R.faculty_email, x.course_code ?? '', x.course_name ?? '',\n  x.department ?? '', x.semester ?? '', x.total_hours_printed ?? '', x.units.length, topics,\n  JSON.stringify(x.units), JSON.stringify(x.course_outcomes), x.textbooks.join(' ; '), x.reference_books.join(' ; '),\n  gaps.length, 'PENDING_VERIFICATION', $execution.id];\nreturn [{ json: { extraction_id: id, row, gaps: gaps.map(g => [id, ts, g.field, g.kind, g.detail]),\n  summary: { course: `${x.course_code ?? '?'} ${x.course_name ?? '?'}`, units: x.units.length, topics,\n             hours: x.total_hours_printed, cos: x.course_outcomes.length, gaps: gaps.length } } }];"
+      },
+      "id": "8730a985-403a-5729-b9d4-d6ad6d4feb44",
+      "name": "Validate (code)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3840,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/syllabus_extractions!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [ $('Validate (code)').first().json.row ] }) }}"
+      },
+      "id": "7b9f0b36-8af3-5ab7-9be8-4e4b0f2c3a9e",
+      "name": "Save extraction",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4080,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/syllabus_gaps!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: $('Validate (code)').first().json.gaps.length ? $('Validate (code)').first().json.gaps : [[ $('Validate (code)').first().json.extraction_id, new Date().toISOString(), '-', 'none', 'no gaps found' ]] }) }}"
+      },
+      "id": "df006975-14f0-549a-ba8a-2eb57900ab90",
+      "name": "Save gaps",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4320,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/ingest_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [ [ new Date().toISOString(), $execution.id, $('Request').first().json.source, $('Request').first().json.file_id, $('Request').first().json.file_name, $('Request').first().json.faculty_email, 'EXTRACTED', $('Validate (code)').first().json.extraction_id + ' gaps=' + $('Validate (code)').first().json.summary.gaps ] ] }) }}"
+      },
+      "id": "d90c973d-c7d9-50e7-9898-6ead93576ce4",
+      "name": "Log EXTRACTED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4560,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "558aaf9e-ed58-51fe-abea-e38af4d50f97",
+              "name": "to",
+              "type": "string",
+              "value": "={{ $('Request').first().json.faculty_email }}"
+            },
+            {
+              "id": "b304e4d4-6533-5ac0-82f0-c7ecee58fb7a",
+              "name": "subject",
+              "type": "string",
+              "value": "={{ 'Please verify syllabus extraction ' + $('Validate (code)').first().json.extraction_id }}"
+            },
+            {
+              "id": "7c47cb1e-98f4-5523-9986-7e182615205f",
+              "name": "body",
+              "type": "string",
+              "value": "={{ ((s, exp) => `${s.course}: ${s.units} units, ${s.topics} topics, ${s.hours ?? '?'} h, ${s.cos} COs. ${s.gaps} gap(s) need your attention (see tab syllabus_gaps). This link expires ${exp} (UTC).`)($('Validate (code)').first().json.summary, $('Request').first().json.expires_at) }}"
+            },
+            {
+              "id": "efb28bec-d9d2-5fc0-894f-4f29510392de",
+              "name": "link",
+              "type": "string",
+              "value": "={{ $execution.resumeFormUrl }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a04af78a-8187-59d7-a95c-ec202aa23503",
+      "name": "Notification",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4800,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "23dfe641-4731-527f-9f28-740660f3e8c7",
+              "leftValue": "={{ $('Request').first().json.notify_mode !== 'dry_run' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "8cf50646-96b2-559c-a628-83707ef5cafb",
+      "name": "Send real email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5040,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ ($('Request').first().json.notify_mode === 'test_redirect' ? $('Get config').first().json.cfg.hod_email : $json.to) }}",
+        "subject": "={{ (($('Request').first().json.notify_mode === 'test_redirect' ? '[TEST, intended for ' + $json.to + '] ' : '') + $json.subject) }}",
+        "emailType": "html",
+        "message": "={{ '<p>' + $json.body + '</p><p><a href=\"' + $json.link + '\">Verify the extraction</a></p>' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d885a346-a9c4-5e7f-b02d-14344f9f6411",
+      "name": "Email faculty",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        5280,
+        -200
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "viitCredGmail001",
+          "name": "VIIT Gmail"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/notifications_outbox!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [ [ new Date().toISOString(), $('Notification').first().json.to, $('Notification').first().json.subject, $('Notification').first().json.body, $('Notification').first().json.link, ($('Request').first().json.notify_mode === 'dry_run' ? 'DRY_RUN (not sent)' : 'SENT (' + $('Request').first().json.notify_mode + ') to ' + ($('Request').first().json.notify_mode === 'test_redirect' ? $('Get config').first().json.cfg.hod_email : $('Notification').first().json.to)) ] ] }) }}"
+      },
+      "id": "c20e5a31-4118-5965-ab7e-7add2003ec13",
+      "name": "Outbox (dry run)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5520,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "resume": "form",
+        "formTitle": "Verify syllabus extraction",
+        "formDescription": "={{ $('Log LOCKED').isExecuted ? 'LOCKED: too many wrong email attempts. This link can no longer verify the syllabus; any submission is logged. Ask the department office for a new upload.' : 'Check the extraction and the gaps in the DB sheet (tabs syllabus_extractions, syllabus_gaps). Only the faculty who submitted the syllabus can verify. This link expires after 48 hours.' }}",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Your email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Verified - correct"
+                  },
+                  {
+                    "option": "Needs correction"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Notes",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "limitWaitTime": true,
+        "limitType": "atSpecifiedTime",
+        "maxDateAndTime": "={{ $('Request').first().json.expires_at }}",
+        "options": {}
+      },
+      "id": "5a23d77d-0369-59f3-8925-3a34d5763345",
+      "name": "Faculty verification",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5760,
+        0
+      ],
+      "webhookId": "d52d79fe-a8e7-5de4-893b-cac7b9a5cbfe"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3076b4a1-d0db-54b0-9ffb-050e8f3613d5",
+              "leftValue": "={{ !!$json['Your email'] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "1acc2f78-8a76-5d97-a510-71bfae3286d4",
+      "name": "Submitted before expiry?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6000,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/ingest_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [ [ new Date().toISOString(), $execution.id, $('Request').first().json.source, $('Request').first().json.file_id, $('Request').first().json.file_name, $('Request').first().json.faculty_email, 'EXPIRED', 'verification link expired unused' ] ] }) }}"
+      },
+      "id": "a91714d3-1b77-5717-ae9d-b3464a808c60",
+      "name": "Log EXPIRED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6240,
+        260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "daf293c4-5ec1-57a7-9598-956180f12b09",
+              "leftValue": "={{ String($json['Your email']).trim().toLowerCase() === $('Request').first().json.faculty_email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a78c9d06-51d6-5295-9c94-b93835649a7a",
+      "name": "Same faculty?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b7f26a1d-3e2f-5253-98ef-5b1ccc359f2e",
+              "leftValue": "={{ $runIndex >= 2 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a4903c23-c012-5db5-8633-31e3ac667193",
+      "name": "Too many attempts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6720,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/ingest_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [ [ new Date().toISOString(), $execution.id, $('Request').first().json.source, $('Request').first().json.file_id, $('Request').first().json.file_name, $('Request').first().json.faculty_email, 'LOCKED', 'link locked after 3 wrong emails (last: ' + $('Faculty verification').last().json['Your email'] + '); it can no longer verify' ] ] }) }}"
+      },
+      "id": "b7a62508-0bc1-58eb-971f-8620f91e5a5b",
+      "name": "Log LOCKED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6960,
+        400
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a74b3a44-ae74-5bee-922f-b968d8e3f4af",
+              "leftValue": "={{ $('Log LOCKED').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "1872d031-65f5-5a78-af89-7eaaa3fc6b6e",
+      "name": "Locked?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/ingest_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [ [ new Date().toISOString(), $execution.id, $('Request').first().json.source, $('Request').first().json.file_id, $('Request').first().json.file_name, $('Request').first().json.faculty_email, 'ATTEMPT_AFTER_LOCK', 'submission on a locked link by ' + $('Faculty verification').last().json['Your email'] + ' (refused)' ] ] }) }}"
+      },
+      "id": "fe84f1ef-2a05-5c8e-ae4b-471c2669509d",
+      "name": "Log ATTEMPT_AFTER_LOCK",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7440,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/ingest_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [ [ new Date().toISOString(), $execution.id, $('Request').first().json.source, $('Request').first().json.file_id, $('Request').first().json.file_name, $('Request').first().json.faculty_email, 'IDENTITY_MISMATCH', 'verification email did not match: ' + $('Faculty verification').last().json['Your email'] + ' (attempt ' + ($runIndex + 1) + ' of 3)' ] ] }) }}"
+      },
+      "id": "0c47c044-aee0-5bef-b550-8f3ca6bace1e",
+      "name": "Log wrong email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7680,
+        260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/syllabus_verifications!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [ [ $('Validate (code)').first().json.extraction_id, new Date().toISOString(), $('Request').first().json.faculty_email, $json.Decision === 'Verified - correct' ? 'VERIFIED' : 'NEEDS_CORRECTION', String($json.Notes || '').slice(0, 500), $execution.id ] ] }) }}"
+      },
+      "id": "feda4846-76c3-52bc-87b3-b4d08cf11bb6",
+      "name": "Save verification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7920,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/ingest_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [ [ new Date().toISOString(), $execution.id, $('Request').first().json.source, $('Request').first().json.file_id, $('Request').first().json.file_name, $('Request').first().json.faculty_email, ($('Faculty verification').last().json.Decision === 'Verified - correct' ? 'VERIFIED' : 'NEEDS_CORRECTION'), $('Faculty verification').last().json.Decision ] ] }) }}"
+      },
+      "id": "4c6b512a-5043-5f5d-8751-e5d68f3a8fdb",
+      "name": "Log decision",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        8160,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/ingest_log!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [ [ new Date().toISOString(), $execution.id, $('Request').first().json.source, $('Request').first().json.file_id, $('Request').first().json.file_name, $('Request').first().json.faculty_email, 'FAILED', String(($json.error && ($json.error.message || $json.error)) || 'not a PDF or extraction failed').slice(0, 200) ] ] }) }}"
+      },
+      "id": "88a1faba-7d32-584f-8388-72ae2b5c66fd",
+      "name": "Log FAILED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        8400,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Drive: new syllabus": {
+      "main": [
+        [
+          {
+            "node": "From Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: new syllabus": {
+      "main": [
+        [
+          {
+            "node": "From webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test run": {
+      "main": [
+        [
+          {
+            "node": "Test input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "From Drive": {
+      "main": [
+        [
+          {
+            "node": "Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "From webhook": {
+      "main": [
+        [
+          {
+            "node": "Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test input": {
+      "main": [
+        [
+          {
+            "node": "Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Read directory + log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read directory + log": {
+      "main": [
+        [
+          {
+            "node": "Known faculty + valid id?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Known faculty + valid id?": {
+      "main": [
+        [
+          {
+            "node": "Already processed?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log REJECTED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already processed?": {
+      "main": [
+        [
+          {
+            "node": "Log DUPLICATE",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log RECEIVED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log RECEIVED": {
+      "main": [
+        [
+          {
+            "node": "Download PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download PDF": {
+      "main": [
+        [
+          {
+            "node": "Is a PDF?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log FAILED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is a PDF?": {
+      "main": [
+        [
+          {
+            "node": "PDF to base64",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log FAILED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF to base64": {
+      "main": [
+        [
+          {
+            "node": "LLM request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM request": {
+      "main": [
+        [
+          {
+            "node": "Gemini extraction (logged)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini extraction (logged)": {
+      "main": [
+        [
+          {
+            "node": "Extraction ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraction ok?": {
+      "main": [
+        [
+          {
+            "node": "Validate (code)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log FAILED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate (code)": {
+      "main": [
+        [
+          {
+            "node": "Save extraction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save extraction": {
+      "main": [
+        [
+          {
+            "node": "Save gaps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save gaps": {
+      "main": [
+        [
+          {
+            "node": "Log EXTRACTED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log EXTRACTED": {
+      "main": [
+        [
+          {
+            "node": "Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notification": {
+      "main": [
+        [
+          {
+            "node": "Send real email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send real email?": {
+      "main": [
+        [
+          {
+            "node": "Email faculty",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Outbox (dry run)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email faculty": {
+      "main": [
+        [
+          {
+            "node": "Outbox (dry run)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outbox (dry run)": {
+      "main": [
+        [
+          {
+            "node": "Faculty verification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Faculty verification": {
+      "main": [
+        [
+          {
+            "node": "Submitted before expiry?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submitted before expiry?": {
+      "main": [
+        [
+          {
+            "node": "Locked?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log EXPIRED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Locked?": {
+      "main": [
+        [
+          {
+            "node": "Log ATTEMPT_AFTER_LOCK",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Same faculty?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Same faculty?": {
+      "main": [
+        [
+          {
+            "node": "Save verification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log wrong email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log wrong email": {
+      "main": [
+        [
+          {
+            "node": "Too many attempts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Too many attempts?": {
+      "main": [
+        [
+          {
+            "node": "Log LOCKED",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Faculty verification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log LOCKED": {
+      "main": [
+        [
+          {
+            "node": "Faculty verification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log ATTEMPT_AFTER_LOCK": {
+      "main": [
+        [
+          {
+            "node": "Faculty verification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save verification": {
+      "main": [
+        [
+          {
+            "node": "Log decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

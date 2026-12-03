@@ -1,0 +1,61 @@
+q_id,course_code,unit,co,bloom,marks,question
+QB-U1-01,SYN-CS301,1,CO1,L1,2,Define Big-O notation.
+QB-U1-02,SYN-CS301,1,CO1,L1,2,List the three fields of a node in a doubly linked list.
+QB-U1-03,SYN-CS301,1,CO1,L1,2,State the time complexity of accessing the i-th element of an array.
+QB-U1-04,SYN-CS301,1,CO1,L2,2,Explain why inserting at the head of a singly linked list takes O(1) time.
+QB-U1-05,SYN-CS301,1,CO1,L2,2,Differentiate between a singly linked list and a circular linked list.
+QB-U1-06,SYN-CS301,1,CO1,L2,2,Explain why array insertion in the middle costs O(n) in the worst case.
+QB-U1-07,SYN-CS301,1,CO1,L2,10,"Explain Big-O, Big-Omega and Big-Theta notations with one example function for each, and describe how they differ in what they bound."
+QB-U1-08,SYN-CS301,1,CO1,L2,10,"Explain the array ADT: its operations, how elements are stored in contiguous memory, how an address is computed from an index, and the cost of each operation."
+QB-U1-09,SYN-CS301,1,CO1,L3,10,Write algorithms to insert a node at a given position and to delete a node with a given key in a singly linked list. Trace both on the list 10 -> 20 -> 30 by inserting 25 at position 3 and then deleting 10.
+QB-U1-10,SYN-CS301,1,CO1,L3,10,"Write an algorithm to insert and delete a node in a doubly linked list, and show the pointer changes when 15 is inserted between 10 and 20 in the list 10 <-> 20 <-> 30."
+QB-U1-11,SYN-CS301,1,CO1,L3,10,Represent the polynomials 5x^3 + 4x^2 + 2 and 3x^3 + 2x + 7 as linked lists and apply the polynomial addition algorithm step by step to obtain their sum.
+QB-U1-12,SYN-CS301,1,CO1,L4,10,"Compare arrays, singly linked lists and doubly linked lists for access, insertion at the front, insertion at the end, deletion of a known node and memory use. Analyse which structure suits a music playlist with next and previous buttons, and justify your choice."
+QB-U2-01,SYN-CS301,2,CO2,L1,2,Define a stack and name its two primary operations.
+QB-U2-02,SYN-CS301,2,CO2,L1,2,State the condition for a circular queue of size n to be full.
+QB-U2-03,SYN-CS301,2,CO2,L1,2,What is a deque?
+QB-U2-04,SYN-CS301,2,CO2,L2,2,Explain why a circular queue avoids the wasted space problem of a linear array queue.
+QB-U2-05,SYN-CS301,2,CO2,L2,2,Explain why postfix expressions do not need parentheses.
+QB-U2-06,SYN-CS301,2,CO2,L2,2,Distinguish between a queue and a priority queue.
+QB-U2-07,SYN-CS301,2,CO2,L2,10,"Explain the stack ADT and describe its array and linked list implementations, including how overflow and underflow are detected in each."
+QB-U2-08,SYN-CS301,2,CO2,L3,10,Convert the infix expression A + B * (C - D) / E into postfix using a stack. Show the stack contents and output after each symbol.
+QB-U2-09,SYN-CS301,2,CO2,L3,10,Evaluate the postfix expression 6 2 3 + * 8 4 / - using a stack. Show the stack after each token and give the final result.
+QB-U2-10,SYN-CS301,2,CO2,L3,10,"For a circular queue of size 5, show the front, rear and array contents after this sequence: enqueue 10, enqueue 20, enqueue 30, dequeue, enqueue 40, enqueue 50, enqueue 60, dequeue, enqueue 70. Write the enqueue and dequeue algorithms used."
+QB-U2-11,SYN-CS301,2,CO2,L2,10,"Explain the deque ADT and its four operations, and the priority queue ADT. Describe how input-restricted and output-restricted deques differ, and how a deque can act as both a stack and a queue."
+QB-U2-12,SYN-CS301,2,CO2,L4,10,"Analyse the time complexity of insert and delete for a priority queue implemented as an unsorted array, a sorted array and a binary heap. Recommend one for a CPU scheduler with frequent insertions and justify your answer."
+QB-U3-01,SYN-CS301,3,CO3,L1,2,Define the height of a tree.
+QB-U3-02,SYN-CS301,3,CO3,L1,2,State the binary search tree property.
+QB-U3-03,SYN-CS301,3,CO3,L1,2,What is the balance factor of a node in an AVL tree?
+QB-U3-04,SYN-CS301,3,CO3,L2,2,Explain why the inorder traversal of a binary search tree gives sorted output.
+QB-U3-05,SYN-CS301,3,CO3,L2,2,Explain the difference between a full binary tree and a complete binary tree.
+QB-U3-06,SYN-CS301,3,CO3,L2,2,Explain why a binary heap can be stored in an array without pointers.
+QB-U3-07,SYN-CS301,3,CO3,L2,10,"Explain the terms root, leaf, degree, level, depth and height with a labelled example tree, and describe the array and linked representations of a binary tree."
+QB-U3-08,SYN-CS301,3,CO3,L3,10,"Write the recursive preorder, inorder and postorder traversal algorithms and apply them to a binary tree with root A, A's children B and C, B's children D and E, and C's right child F."
+QB-U3-09,SYN-CS301,3,CO3,L3,10,"Insert the keys 50, 30, 70, 20, 40, 60, 80, 35 into an empty binary search tree. Then delete 30 and show the tree after the deletion, stating which deletion case applies."
+QB-U3-10,SYN-CS301,3,CO3,L3,10,"Insert the keys 10, 20, 30, 25, 28 into an empty AVL tree. Show the tree after each insertion, the balance factors, and name each rotation performed."
+QB-U3-11,SYN-CS301,3,CO3,L4,10,"Analyse why a binary search tree built from sorted input degrades to O(n) search time, and explain how AVL rotations restore O(log n) height. Compare the two using the insertion sequence 1, 2, 3, 4, 5."
+QB-U3-12,SYN-CS301,3,CO3,L4,10,"Build a max-heap from the array [4, 10, 3, 5, 1, 8] using the bottom-up heapify method and show each step. Analyse why bottom-up build-heap takes O(n) time while inserting the elements one at a time takes O(n log n)."
+QB-U4-01,SYN-CS301,4,CO4,L1,2,Define a spanning tree of a graph.
+QB-U4-02,SYN-CS301,4,CO4,L1,2,What is an adjacency matrix?
+QB-U4-03,SYN-CS301,4,CO4,L1,2,Name the data structure used by breadth-first search.
+QB-U4-04,SYN-CS301,4,CO4,L2,2,Explain when an adjacency list is preferred over an adjacency matrix.
+QB-U4-05,SYN-CS301,4,CO4,L2,2,Explain why Dijkstra's algorithm fails with negative edge weights.
+QB-U4-06,SYN-CS301,4,CO4,L2,2,Explain the difference between a directed and an undirected graph.
+QB-U4-07,SYN-CS301,4,CO4,L2,10,"Explain graph terminology (vertex, edge, degree, path, cycle, connected graph) and describe the adjacency matrix and adjacency list representations, with their space costs, for a 5-vertex example graph."
+QB-U4-08,SYN-CS301,4,CO4,L2,10,"Explain depth-first search, including the role of the stack (or recursion) and the visited array, and describe how DFS can be used to detect a cycle in an undirected graph."
+QB-U4-09,SYN-CS301,4,CO4,L3,10,"Apply breadth-first search from vertex A on the undirected graph with edges A-B, A-C, B-D, C-D, C-E, D-F. Show the queue and visited set at each step and give the BFS order."
+QB-U4-10,SYN-CS301,4,CO4,L3,10,"Apply Kruskal's algorithm to the graph with weighted edges A-B 4, A-C 3, B-C 1, B-D 2, C-D 4, D-E 2, C-E 5. List the edges in the order considered, state which are accepted or rejected, and give the MST weight."
+QB-U4-11,SYN-CS301,4,CO4,L3,10,"Apply Dijkstra's algorithm from source S on the directed graph with edges S-A 4, S-B 1, B-A 2, A-C 1, B-C 5, C-D 3, B-D 8. Show the distance table after each step and give the shortest paths."
+QB-U4-12,SYN-CS301,4,CO4,L4,10,"Compare Prim's and Kruskal's algorithms in terms of approach, data structures used and time complexity. Analyse which is better for a dense graph and which for a sparse graph, with reasons."
+QB-U5-01,SYN-CS301,5,CO5,L1,2,State the precondition for binary search.
+QB-U5-02,SYN-CS301,5,CO5,L1,2,Define a hash function.
+QB-U5-03,SYN-CS301,5,CO5,L1,2,What is the worst-case time complexity of quick sort?
+QB-U5-04,SYN-CS301,5,CO5,L2,2,Explain what makes a sorting algorithm stable.
+QB-U5-05,SYN-CS301,5,CO5,L2,2,Explain the difference between linear probing and chaining.
+QB-U5-06,SYN-CS301,5,CO5,L2,2,Explain why insertion sort runs in O(n) time on an already sorted array.
+QB-U5-07,SYN-CS301,5,CO5,L2,10,"Explain linear search and binary search with algorithms, and describe their best, average and worst-case time complexities."
+QB-U5-08,SYN-CS301,5,CO5,L3,10,"Sort the array [29, 10, 14, 37, 13] using selection sort and insertion sort. Show the array after each pass for both methods and count the swaps made by each."
+QB-U5-09,SYN-CS301,5,CO5,L3,10,"Apply merge sort to the array [38, 27, 43, 3, 9, 82, 10]. Show the divide steps and each merge step, and state the time and space complexity."
+QB-U5-10,SYN-CS301,5,CO5,L3,10,"Insert the keys 23, 43, 13, 27, 33, 18 into a hash table of size 10 using h(k) = k mod 10, first with linear probing and then with separate chaining. Show the final table for each."
+QB-U5-11,SYN-CS301,5,CO5,L4,10,"Analyse the behaviour of quick sort on an already sorted array when the first element is chosen as the pivot. Compare its best and worst cases with merge sort and heap sort, and recommend a sort for a memory-limited system that needs guaranteed O(n log n)."
+QB-U5-12,SYN-CS301,5,CO5,L4,10,"Compare linear probing, quadratic probing and separate chaining in terms of clustering, load factor limits and deletion. Analyse which method is suitable for a table whose load factor may exceed 1."

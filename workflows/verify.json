@@ -1,0 +1,284 @@
+{
+  "id": "viit91verify0000",
+  "name": "91 Util: verify v5 Doc + M3 Docs/Form (test only)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "7413e607-8bc5-55aa-afd6-420c265fbdfb",
+      "name": "Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "3862023b-67c8-5e2c-bf9c-0a0011d607a5",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent(\"'\" + $json.cfg.folder_drafts + \"' in parents and name contains 'U2-Q-v2' and trashed=false\") }}&fields=files(id,name)",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api"
+      },
+      "id": "6b3cb909-6932-5709-b0f4-25d133af55f4",
+      "name": "Drafts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://docs.googleapis.com/v1/documents/10NeM0MTRW7rouFPlqIaE7snxDApuZipCRcilHfCpKqw",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api"
+      },
+      "id": "620f3a34-9785-5d61-b6d2-cd3e9e9e8f33",
+      "name": "v5 Doc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "viitCredDocs0001",
+          "name": "VIIT Docs"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://docs.googleapis.com/v1/documents/1_O9xHxBysWqdyblQvitfIL9zwvdPo09TtyomUwM7mmQ",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api"
+      },
+      "id": "7731fa4e-a24a-5821-8d0e-cd4fb3928c75",
+      "name": "Notes Doc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "viitCredDocs0001",
+          "name": "VIIT Docs"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://docs.googleapis.com/v1/documents/{{ $('Drafts').first().json.files[0].id }}",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api"
+      },
+      "id": "9895532a-446c-500d-a09c-23878724ad97",
+      "name": "Key Doc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "viitCredDocs0001",
+          "name": "VIIT Docs"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent(\"mimeType='application/vnd.google-apps.form' and name contains 'U2-Q-v2' and trashed=false\") }}&fields=files(id,name)",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api"
+      },
+      "id": "dc40f7f2-c589-525a-886e-3c0c560760fa",
+      "name": "Forms list",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://forms.googleapis.com/v1/forms/{{ $json.files[0].id }}",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api"
+      },
+      "id": "698480ca-6496-5107-b8c4-1f8ca29d7e69",
+      "name": "Form",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        0
+      ],
+      "credentials": {
+        "googleOAuth2Api": {
+          "id": "viitCredForms001",
+          "name": "VIIT Google Forms"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const txt = d => d.body.content.map(e => e.paragraph ? e.paragraph.elements.map(x => (x.textRun||{}).content||'').join('') : e.table ? e.table.tableRows.map(r => r.tableCells.map(c => c.content.map(p => (p.paragraph? p.paragraph.elements.map(x=>(x.textRun||{}).content||'').join(''):'')).join('')).join(' | ')).join('\\n') : '').join('');\nconst v5 = txt($('v5 Doc').first().json), notes = txt($('Notes Doc').first().json), key = txt($('Key Doc').first().json);\nconst f = $('Form').first().json;\nconst fq = (f.items||[]).filter(i=>i.questionItem);\nreturn [{json:{ r: JSON.stringify({\n  v5_has_section: v5.includes('Changes Requested by HoD'), v5_tail: v5.slice(v5.lastIndexOf('Changes Requested by HoD')).slice(0,330),\n  notes_title: $('Notes Doc').first().json.title, notes_has_answer_word: /answer key<|\\bAnswer\\b\\s*\\|/i.test(notes), notes_mentions: (notes.match(/answer[^\\n]{0,60}/ig)||[]).slice(0,3),\n  key_title: $('Key Doc').first().json.title, key_rows: (key.match(/\\n/g)||[]).length,\n  form_title: f.info && f.info.title, form_questions: fq.length, form_isQuiz: !!(f.settings && f.settings.quizSettings && f.settings.quizSettings.isQuiz),\n  form_items_with_answers: fq.filter(i => i.questionItem.question.grading).length }) }}];"
+      },
+      "id": "7dc2e1aa-680f-5b34-9d6b-325efa7f104b",
+      "name": "Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drafts": {
+      "main": [
+        [
+          {
+            "node": "v5 Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "v5 Doc": {
+      "main": [
+        [
+          {
+            "node": "Notes Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notes Doc": {
+      "main": [
+        [
+          {
+            "node": "Key Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Key Doc": {
+      "main": [
+        [
+          {
+            "node": "Forms list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forms list": {
+      "main": [
+        [
+          {
+            "node": "Form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Form": {
+      "main": [
+        [
+          {
+            "node": "Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

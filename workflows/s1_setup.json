@@ -1,0 +1,597 @@
+{
+  "id": "viit79s1setup000",
+  "name": "79 Util: S1 setup (tabs, Syllabus Inbox, TST101 sample)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "b293f55b-d35d-5740-b3da-aab68c428724",
+      "name": "Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "5b1edb55-0a4c-5e9e-ac71-3ed445024960",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.db_id }}?fields=sheets.properties.title",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "8b461b8a-cf61-5027-b6eb-2c13b391feb2",
+      "name": "Sheet tabs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const TABS = {\"faculty_directory\": [\"email\", \"name\", \"department\", \"role\", \"active\"], \"ingest_log\": [\"ts\", \"execution_id\", \"source\", \"file_id\", \"file_name\", \"faculty_email\", \"event\", \"detail\"], \"syllabus_extractions\": [\"extraction_id\", \"ts\", \"file_id\", \"file_name\", \"faculty_email\", \"course_code\", \"course_name\", \"department\", \"semester\", \"total_hours_printed\", \"units_count\", \"topics_count\", \"units_json\", \"course_outcomes_json\", \"textbooks\", \"references\", \"gaps_count\", \"status\", \"execution_id\"], \"syllabus_gaps\": [\"extraction_id\", \"ts\", \"field\", \"kind\", \"detail\"], \"syllabus_verifications\": [\"extraction_id\", \"ts\", \"faculty_email\", \"decision\", \"notes\", \"execution_id\"], \"notifications_outbox\": [\"ts\", \"to\", \"subject\", \"body\", \"link\", \"status\"]}; const SEED = {\"faculty_directory\": [[\"faculty@example.edu\", \"Synthetic Faculty\", \"CSE\", \"faculty\", \"TRUE\"]]};\nconst have = new Set($json.sheets.map(s => s.properties.title));\nconst add = Object.keys(TABS).filter(t => !have.has(t));\nreturn [{ json: { add, req: { requests: add.map(title => ({ addSheet: { properties: { title, gridProperties: { frozenRowCount: 1 } } } })) },\n  values: { valueInputOption: 'RAW', data: add.map(t => ({ range: t + '!A1', values: [TABS[t], ...(SEED[t] || [])] })) } } }];"
+      },
+      "id": "f01372d5-085c-5284-a4be-047ad8bb0fde",
+      "name": "Missing tabs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a286ac7d-3289-562b-86da-53d4f9010613",
+              "leftValue": "={{ $json.add.length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "fd32dc74-c7f8-517e-b6f0-4bfa368cb222",
+      "name": "Any to add?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}:batchUpdate",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Missing tabs').first().json.req) }}"
+      },
+      "id": "b591a929-d636-5116-bbd1-0cf59effd956",
+      "name": "Add tabs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values:batchUpdate",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Missing tabs').first().json.values) }}"
+      },
+      "id": "0c766107-202d-5567-8ccd-ad9f8278a72b",
+      "name": "Write headers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent(\"name='Syllabus Inbox' and mimeType='application/vnd.google-apps.folder' and trashed=false and '\" + $('Get config').first().json.cfg.folder_root + \"' in parents\") }}&fields=files(id)",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api"
+      },
+      "id": "da74c697-f399-5d09-9dd7-02f0ef746204",
+      "name": "Find inbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bd3d06a5-6cf0-583e-90e6-06b99cc6bacd",
+              "leftValue": "={{ ($json.files || []).length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "f1b95a74-8894-503d-aabb-26283ca97928",
+      "name": "Inbox exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/drive/v3/files?fields=id",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: 'Syllabus Inbox', mimeType: 'application/vnd.google-apps.folder', parents: [$('Get config').first().json.cfg.folder_root], description: 'S1: new syllabus PDFs dropped here are extracted (trigger activated only with approval).' }) }}"
+      },
+      "id": "5aff02f6-0cc1-50b0-87e2-4a8adce4efbf",
+      "name": "Create inbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e0033fe7-abc0-5ebc-b25d-b5e25b20bcfe",
+              "name": "inbox",
+              "type": "string",
+              "value": "={{ $json.id || ($json.files || [])[0].id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f92d8811-d095-50a3-938d-dda11f48e42c",
+      "name": "Inbox id",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files?q={{ encodeURIComponent(\"name='TST101_syllabus.pdf' and trashed=false and '\" + $json.inbox + \"' in parents\") }}&fields=files(id,name)",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api"
+      },
+      "id": "12c7d799-f694-5bf0-96f3-4ae35fcba098",
+      "name": "Find sample",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6f6fdf54-dcd1-5aa5-816b-06c0ac94822f",
+              "leftValue": "={{ ($json.files || []).length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "8fb5406b-c756-53c8-8c71-26636a9a8e69",
+      "name": "Sample exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fileSelector": "/files/data/fixtures/TST101_syllabus.pdf",
+        "options": {}
+      },
+      "id": "1e165240-67c2-50df-9576-4df675c4ef44",
+      "name": "Read sample PDF",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        3120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "name": "TST101_syllabus.pdf",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "={{ $('Inbox id').first().json.inbox }}",
+          "mode": "id"
+        },
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "aca2b168-ebdb-5522-ba9b-a70c67d8e53e",
+      "name": "Upload sample",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        3360,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $('Find sample').first().json.files || [];\nreturn [{ json: { result: JSON.stringify({ inbox: $('Inbox id').first().json.inbox,\n  sample_file_id: s.length ? s[0].id : $('Upload sample').first().json.id,\n  tabs_added: $('Missing tabs').first().json.add }) } }];"
+      },
+      "id": "8f4da3f7-6d35-5302-a46c-5b7e75cf2b10",
+      "name": "Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Sheet tabs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheet tabs": {
+      "main": [
+        [
+          {
+            "node": "Missing tabs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Missing tabs": {
+      "main": [
+        [
+          {
+            "node": "Any to add?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any to add?": {
+      "main": [
+        [
+          {
+            "node": "Add tabs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Find inbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add tabs": {
+      "main": [
+        [
+          {
+            "node": "Write headers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write headers": {
+      "main": [
+        [
+          {
+            "node": "Find inbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find inbox": {
+      "main": [
+        [
+          {
+            "node": "Inbox exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inbox exists?": {
+      "main": [
+        [
+          {
+            "node": "Inbox id",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create inbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create inbox": {
+      "main": [
+        [
+          {
+            "node": "Inbox id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inbox id": {
+      "main": [
+        [
+          {
+            "node": "Find sample",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find sample": {
+      "main": [
+        [
+          {
+            "node": "Sample exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample exists?": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read sample PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read sample PDF": {
+      "main": [
+        [
+          {
+            "node": "Upload sample",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload sample": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

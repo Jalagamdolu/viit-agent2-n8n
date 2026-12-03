@@ -1,0 +1,26 @@
+course_code,unit_no,unit_title,topic_no,topic,hours,co
+SYN-CS301,1,"Introduction, Arrays and Linked Lists",1,Algorithm analysis and asymptotic notation,2,CO1
+SYN-CS301,1,"Introduction, Arrays and Linked Lists",2,Arrays as an ADT,1,CO1
+SYN-CS301,1,"Introduction, Arrays and Linked Lists",3,"Singly linked lists: insert, delete, search",3,CO1
+SYN-CS301,1,"Introduction, Arrays and Linked Lists",4,Doubly and circular linked lists,2,CO1
+SYN-CS301,1,"Introduction, Arrays and Linked Lists",5,Applications: polynomial addition,1,CO1
+SYN-CS301,2,Stacks and Queues,1,Stack ADT: array and linked implementations,2,CO2
+SYN-CS301,2,Stacks and Queues,2,Infix to postfix conversion,2,CO2
+SYN-CS301,2,Stacks and Queues,3,Postfix evaluation,1,CO2
+SYN-CS301,2,Stacks and Queues,4,Queue ADT and circular queue,2,CO2
+SYN-CS301,2,Stacks and Queues,5,Deque and priority queue,2,CO2
+SYN-CS301,3,Trees,1,Tree terminology and binary trees,1,CO3
+SYN-CS301,3,Trees,2,Binary tree traversals,2,CO3
+SYN-CS301,3,Trees,3,Binary search tree operations,2,CO3
+SYN-CS301,3,Trees,4,AVL trees and rotations,2,CO3
+SYN-CS301,3,Trees,5,Binary heaps,2,CO3
+SYN-CS301,4,Graphs,1,Graph terminology and representations,1,CO4
+SYN-CS301,4,Graphs,2,Breadth-first search,2,CO4
+SYN-CS301,4,Graphs,3,Depth-first search,2,CO4
+SYN-CS301,4,Graphs,4,Minimum spanning trees: Prim and Kruskal,2,CO4
+SYN-CS301,4,Graphs,5,Dijkstra shortest path,2,CO4
+SYN-CS301,5,"Searching, Sorting and Hashing",1,Linear and binary search,1,CO5
+SYN-CS301,5,"Searching, Sorting and Hashing",2,"Elementary sorts: bubble, selection, insertion",2,CO5
+SYN-CS301,5,"Searching, Sorting and Hashing",3,Merge sort and quick sort,3,CO5
+SYN-CS301,5,"Searching, Sorting and Hashing",4,Heap sort,1,CO5
+SYN-CS301,5,"Searching, Sorting and Hashing",5,Hashing and collision resolution,2,CO5

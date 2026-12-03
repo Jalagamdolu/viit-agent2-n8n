@@ -1,0 +1,141 @@
+{
+  "updatedAt": "2026-12-01T12:20:49.255Z",
+  "createdAt": "2026-12-01T12:20:49.255Z",
+  "id": "viit07agentstat0",
+  "name": "07 Agent tool: check status (sub-workflow)",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query"
+            }
+          ]
+        }
+      },
+      "id": "573684c0-c615-515b-a5a3-478ed4921687",
+      "name": "From agent",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit01config0000",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "3d9b61f3-e01c-59c9-b0df-d0bae3d4d601",
+      "name": "Get config",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values:batchGet?ranges=lesson_plans&ranges=papers&ranges=quizzes&ranges=approvals",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "f33fe7f1-9d24-5981-a97b-1bf2abaa1905",
+      "name": "Read status tabs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "function tables(resp) {\n  const out = {};\n  for (const vr of (resp.valueRanges || [])) {\n    const tab = vr.range.split('!')[0].replace(/'/g, '');\n    const [head, ...rows] = vr.values || [[]];\n    out[tab] = rows.map(r => Object.fromEntries((head || []).map((h, i) => [h, r[i] ?? ''])));\n  }\n  return out;\n}\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\n\n// Latest status per item (+ latest HoD comment). Question papers: status only, never text.\nconst q = String($('From agent').first().json.query || '').trim().toLowerCase();\nconst T = tables($json);\nconst items = {};\nconst put = (id, kind, status, ts, link) => { const k = items[id];\n  if (!k || ts >= k.ts) items[id] = { id, kind, status, ts, link: link || (k && k.link) || '' }; };\nT.lesson_plans.forEach(r => put(r.plan_id, 'lesson plan', r.status, r.ts, r.pdf_url || r.doc_url));\nT.papers.forEach(r => put(r.paper_id, 'question paper', r.status, r.ts, ''));\nT.quizzes.forEach(r => put(r.quiz_id, 'lecture material + quiz', r.status, r.ts, r.form_url || r.notes_doc_url));\nfor (const a of T.approvals) { const it = items[a.item_id]; if (it && a.note && !/^https?:/.test(a.note)) it.comment = a.note; }\nlet list = Object.values(items).filter(i => !q || i.id.toLowerCase().includes(q));\nlist.sort((a, b) => (a.ts < b.ts ? 1 : -1));\nlist = list.slice(0, 12);\nconst res = T.approvals.filter(a => a.item_type === 'resources' && (!q || a.item_id.toLowerCase().includes(q)))\n  .slice(-3).map(a => `resources ${a.item_id}: ${a.decision} at ${a.ts}` + (a.note && !/^https?:/.test(a.note) ? ` (HoD: ${a.note})` : ''));\nconst lines = list.map(i => `${i.id} (${i.kind}): ${i.status} at ${i.ts}` + (i.comment ? ` | HoD comment: ${i.comment}` : '') + (i.link ? ` | ${i.link}` : ''));\nreturn [{ json: { response: (lines.concat(res).join('\\n')) || 'No matching items.' } }];"
+      },
+      "id": "df1a57c4-ec20-5dfe-8871-fa0e86d33c96",
+      "name": "Summarise",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "From agent": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Read status tabs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read status tabs": {
+      "main": [
+        [
+          {
+            "node": "Summarise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "ed3f54cf-8e4a-4ffa-a734-90d16d2290a1",
+  "activeVersionId": "ed3f54cf-8e4a-4ffa-a734-90d16d2290a1",
+  "versionCounter": 1,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

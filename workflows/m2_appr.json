@@ -1,0 +1,720 @@
+{
+  "id": "m2approval000000",
+  "name": "M2 Question Paper (RESTRICTED): HoD approval (sub-workflow)",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "d763a44b-1367-54c1-a875-df92c6df3026",
+      "name": "From module",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('From module').first().json.p[\"Approval label\"] }];"
+      },
+      "id": "05252032-ea9b-5ac8-90f2-3fc6e3539fa1",
+      "name": "Approval label",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('From module').first().json.p[\"Get config\"] }];"
+      },
+      "id": "3b9cc94d-673a-5a60-bb58-f3b74e3bcf67",
+      "name": "Get config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('From module').first().json.p[\"Build slots\"] }];"
+      },
+      "id": "f0cf5275-e13e-5a57-b618-b1b638137ec6",
+      "name": "Build slots",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('From module').first().json.p[\"Render paper\"] }];"
+      },
+      "id": "a80b762c-b4e4-5e00-aacc-afeb2eba8b57",
+      "name": "Render paper",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('From module').first().json.p[\"Save to RESTRICTED folder\"] }];"
+      },
+      "id": "5d412a8f-e059-58f2-96e0-487a22ab84dc",
+      "name": "Save to RESTRICTED folder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Get config').first().json.cfg.hod_email }}",
+        "subject": "={{ 'Approval needed: ' + $('Approval label').first().json.label }}",
+        "emailType": "html",
+        "message": "={{ '<h2>' + $('Approval label').first().json.label + '</h2>' + String('A question paper draft is waiting for approval.\\nPaper id: ' + $('Build slots').first().json.paper_id + '\\nFaculty: ' + $('Build slots').first().json.faculty_email + '\\nRule checks: passed (' + $('Render paper').first().json.rounds + ' repair rounds)\\nOpen (restricted, sign-in required): ' + $('Save to RESTRICTED folder').first().json.webViewLink).replace(/\\n/g, '<br>') + '<p><a style=\"font-size:16px;font-weight:bold\" href=\"' + 'http://localhost:5678/form/ab9b2e50-2746-5923-a87d-cb12911ad1af?item=' + encodeURIComponent($('Approval label').first().json.label) + '&resume=' + encodeURIComponent($execution.resumeUrl) + '\">Respond for: ' + $('Approval label').first().json.label + '</a></p><p style=\"color:#666\">This link is for the HoD only.</p>' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "323bcdaf-a71e-5a60-9f70-3dcc26b817db",
+      "name": "Mail HoD",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1440,
+        0
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "viitCredGmail001",
+          "name": "VIIT Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "803ff0c5-97ea-5c1d-a2a8-e07f982aa2f7",
+              "leftValue": "={{ $('HoD approval (Gmail)').first().json.data.Decision === 'Approve' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "71c3e2cc-b856-56a7-b171-525b96485870",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $('Save to RESTRICTED folder').first().json.id }}?fields=id",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $('Build slots').first().json.paper_id + ' (APPROVED, CONFIDENTIAL)', copyRequiresWriterPermission: true }) }}"
+      },
+      "id": "fed9bad6-0ce6-560e-a19f-5ee7e078fcb8",
+      "name": "Mark APPROVED",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $('Save to RESTRICTED folder').first().json.id }}/export?mimeType=application/pdf",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api"
+      },
+      "id": "e11e4ed8-ee66-58e5-b870-1da8210a42af",
+      "name": "Export PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "name": "={{ $('Build slots').first().json.paper_id + ' (APPROVED, CONFIDENTIAL).pdf' }}",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "={{ $('Get config').first().json.cfg.folder_papers }}",
+          "mode": "id"
+        },
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "65cd07d3-b7ce-5e51-8785-0c103619110e",
+      "name": "Save PDF (RESTRICTED)",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2400,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "viitCredDrive001",
+          "name": "VIIT Drive"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/papers!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Build slots').first().json.paper_id, $('Build slots').first().json.course.course_code, $('Build slots').first().json.exam, 'APPROVED', new Date().toISOString(), $('Save PDF (RESTRICTED)').first().json.id, $('Render paper').first().json.total, $('Build slots').first().json.slots.length, $('Render paper').first().json.rounds, '' ]] }) }}"
+      },
+      "id": "ed98aa09-10ec-546e-b850-a2455e374a1a",
+      "name": "Log paper (APPROVED)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/approvals!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), 'question_paper', $('Build slots').first().json.paper_id, $('Build slots').first().json.faculty_email, $('Get config').first().json.cfg.hod_email, 'APPROVED', '' ]] }) }}"
+      },
+      "id": "61663f7d-f2ff-5d1e-a150-a025d9c5cf4e",
+      "name": "Log approved decision",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/papers!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ $('Build slots').first().json.paper_id, $('Build slots').first().json.course.course_code, $('Build slots').first().json.exam, ($('HoD approval (Gmail)').first().json.data.Decision === 'Request changes' ? 'CHANGES_REQUESTED' : 'REJECTED'), new Date().toISOString(), $('Save to RESTRICTED folder').first().json.id, $('Render paper').first().json.total, $('Build slots').first().json.slots.length, $('Render paper').first().json.rounds, '' ]] }) }}"
+      },
+      "id": "612fcd48-75ab-5f75-8b0f-2bc088e7a98f",
+      "name": "Log paper (REJECTED)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3120,
+        220
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Get config').first().json.db_id }}/values/approvals!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[ new Date().toISOString(), 'question_paper', $('Build slots').first().json.paper_id, $('Build slots').first().json.faculty_email, $('Get config').first().json.cfg.hod_email, ($('HoD approval (Gmail)').first().json.data.Decision === 'Request changes' ? 'CHANGES_REQUESTED' : ($('HoD approval (Gmail)').first().json.data.Decision === 'Request changes' ? 'CHANGES_REQUESTED' : 'REJECTED')), String($('HoD approval (Gmail)').first().json.data.Comment || '').slice(0, 500) ]] }) }}"
+      },
+      "id": "76fb6f5f-d319-5330-ae8b-68f233078c0e",
+      "name": "Log rejected decision",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3360,
+        220
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "viitCredSheets01",
+          "name": "VIIT Sheets"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "options": {}
+      },
+      "id": "560fdf5a-6ddf-5ea3-9f1e-da4afb747004",
+      "name": "Wait for HoD",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        0
+      ],
+      "webhookId": "8976eb19-1715-56a4-afd2-8b298bd21fc9"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Server-side re-check of what the HoD form sent (the resume URL could be called directly).\nconst b = $json.body || {};\nconst Decision = String(b.Decision || ''), Comment = String(b.Comment || '').trim();\nconst sameItem = String(b.item || '').trim() === $('Approval label').first().json.label;\nconst valid = sameItem && (Decision === 'Approve' || (['Request changes', 'Reject'].includes(Decision) && Comment.length >= 5));\nreturn [{ json: { valid, data: { Decision, Comment, approved: Decision === 'Approve' } } }];"
+      },
+      "id": "79d337ff-4324-5c6f-93bb-4eac27b5311e",
+      "name": "HoD approval (Gmail)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dcd7a272-628d-53e5-bdf3-0cac5b852275",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "623df7d2-c5b8-5116-b09b-afebf4f85441",
+      "name": "Valid decision?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e4919a4d-72f6-50d4-9502-b0711eddeea4",
+              "leftValue": "={{ $('HoD approval (Gmail)').first().json.data.Decision === 'Request changes' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "711dfdad-95d9-57a0-897c-07d635de0310",
+      "name": "Changes requested?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('HoD approval (Gmail)').first().json.data;\nreturn [{ json: { doc_id: $('Save to RESTRICTED folder').first().json.id, decision: 'CHANGES_REQUESTED', comment: String(d.Comment || ''),\n  ts: new Date().toISOString(), reviewer: 'HoD (' + $('Get config').first().json.cfg.hod_email + ')' } }];"
+      },
+      "id": "0cba78cc-fd61-512c-a9fd-9436a4972cdc",
+      "name": "HoD comment payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "viit03doccomment",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "8f00a978-a4e5-56e4-8b42-867002ad715a",
+      "name": "Add HoD comment to Doc",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2640,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "From module": {
+      "main": [
+        [
+          {
+            "node": "Approval label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval label": {
+      "main": [
+        [
+          {
+            "node": "Get config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get config": {
+      "main": [
+        [
+          {
+            "node": "Build slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build slots": {
+      "main": [
+        [
+          {
+            "node": "Render paper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render paper": {
+      "main": [
+        [
+          {
+            "node": "Save to RESTRICTED folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to RESTRICTED folder": {
+      "main": [
+        [
+          {
+            "node": "Mail HoD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Mark APPROVED",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log paper (REJECTED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark APPROVED": {
+      "main": [
+        [
+          {
+            "node": "Export PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export PDF": {
+      "main": [
+        [
+          {
+            "node": "Save PDF (RESTRICTED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save PDF (RESTRICTED)": {
+      "main": [
+        [
+          {
+            "node": "Log paper (APPROVED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log paper (APPROVED)": {
+      "main": [
+        [
+          {
+            "node": "Log approved decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log paper (REJECTED)": {
+      "main": [
+        [
+          {
+            "node": "Log rejected decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mail HoD": {
+      "main": [
+        [
+          {
+            "node": "Wait for HoD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for HoD": {
+      "main": [
+        [
+          {
+            "node": "HoD approval (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HoD approval (Gmail)": {
+      "main": [
+        [
+          {
+            "node": "Valid decision?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid decision?": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mail HoD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log rejected decision": {
+      "main": [
+        [
+          {
+            "node": "Changes requested?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Changes requested?": {
+      "main": [
+        [
+          {
+            "node": "HoD comment payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HoD comment payload": {
+      "main": [
+        [
+          {
+            "node": "Add HoD comment to Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}
