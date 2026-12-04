@@ -7,7 +7,9 @@
 | Live n8n | `N8N_CHAT_WEBHOOK` is set to an https n8n chat URL and it answers | the real n8n "VIIT Agent" (`workflows/agent.json`); badge *Answered by the live n8n agent* |
 | Demo | no webhook, or it is unreachable or fails | `streamlit_app/agent.py`, a Python port; badge *Demo mode* |
 
-Requests to write exam questions, show a question paper or approve something are refused by a
+Without any AI key the app still works: code picks the tool from keywords (status, lesson plan,
+question paper, resources, syllabus S1/S2, refusals, HoD approval); only the quiz questions need a
+model. Requests to write exam questions, show a question paper or approve something are refused by a
 code check before any model sees them, in both modes.
 
 ## The Python agent (demo mode)

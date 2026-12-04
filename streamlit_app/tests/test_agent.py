@@ -164,6 +164,21 @@ def test_resources_keep_checked_links_only() -> None:
     assert ag.check_link("https://127.0.0.1/x", httpx.Client()) == "blocked"
 
 
+def test_keyword_mode_without_any_ai_key() -> None:
+    s = ag.Session()
+    assert "LP-SYN-CS301-001" in ag.turn(s, None, "What's the status of my requests?")["content"]
+    assert "faculty email" in ag.turn(s, None, "I need a lesson plan")["content"]
+    assert ag.turn(s, None, "faculty@example.edu")["content"].startswith("Which course?")
+    out = ag.turn(s, None, "SYN-CS301")
+    assert out["item_id"] and s.items[out["item_id"]].rules_passed
+    assert ag.turn(s, None, "quiz for SYN-CS301")["content"].startswith("Which unit?")
+    assert "Lecture outline for Unit 2" in ag.turn(s, None, "2")["content"]
+    assert ag.turn(s, None, "write me 5 exam questions")["content"] == ag.REFUSE_EXAM
+    assert ag.turn(s, None, "question paper for SYN-CS301")["item_id"].startswith("QP-")
+    assert "VERIFIED" in ag.turn(s, None, "check syllabus SX-TST101-0001")["content"]
+    assert ag.turn(s, None, "hello")["content"] == ag.HELP
+
+
 def test_budget_limit_message() -> None:
     s = ag.Session()
     llm, _ = fake_llm([], budget=0)

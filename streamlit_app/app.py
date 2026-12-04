@@ -115,6 +115,9 @@ with st.sidebar:
                     help="Faculty drafts and submits; the HoD approves or requests changes. "
                          "Nobody approves their own work.")
     st.caption("Faculty: faculty@example.edu · HoD: simulated")
+    if not (secret("GEMINI_API_KEY") or secret("GROQ_API_KEY")):
+        st.caption("AI model: off (no key set). Code picks the tool from keywords; the rules, "
+                   "checks and approvals are the same.")
     st.metric("AI calls left (this session)", SESSION_LIMIT - S.calls)
     st.caption(f"Today, whole app: {daily().left()} of {DAILY_LIMIT} left")
     if st.button("New chat"):

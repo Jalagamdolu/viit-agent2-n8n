@@ -148,6 +148,7 @@ class Session:
     items: dict[str, Item] = field(default_factory=dict)
     audit: list[dict[str, str]] = field(default_factory=list)
     seq: int = 0
+    pending: str = ""  # tool waiting for a missing detail (keyword mode)
 
     def __post_init__(self) -> None:
         if not self.items:
@@ -446,7 +447,10 @@ def tool_lecture_quiz(s: Session, llm: Llm | None, a: dict[str, str]) -> tuple[s
     title = next(t["unit_title"] for t in topics_of("SYN-CS301") if t["unit_no"] == unit)
     srcs = retrieve(unit, topic or title)
     if not llm:
-        return ("The quiz needs an AI model, and none is configured in this demo right now.", None)
+        return (f"Lecture outline for Unit {unit} ({title}), from data/sources/unit{unit}.md: "
+                + "; ".join(x["heading"] for x in chunks(unit)) + ". Drafting the quiz questions "
+                "needs an AI model, which is not switched on in this demo; with one, every "
+                "question is checked against these notes and cited.", None)
     data = llm.json(prompt(*QUIZ_PROMPT, n="5", unit=f"Unit {unit}: {title}", topic=topic or "(none)",
                            excerpts="\n\n".join(f"[{x['key']}] {x['heading']}\n{x['text'][:1800]}"
                                                 for x in srcs)),
@@ -614,6 +618,57 @@ def run_tool(s: Session, llm: Llm | None, name: str, args: dict[str, Any]) -> tu
     return fn(s, llm, a)
 
 
+HELP = ("I can start a lesson plan (SYN-CS301 or TST101), a question paper request, lecture "
+        "material + quiz or a resource search for SYN-CS301, check a syllabus extraction "
+        "(e.g. SX-TST101-0001) or show the status of earlier requests. What would you like?")
+
+
+def route(s: Session, text: str) -> tuple[str, dict[str, str]] | None:
+    """Keyword mode (no AI key, or the models are down): code picks the tool."""
+    t = text.lower()
+    a: dict[str, str] = {}
+    m = re.search(r"\bunit\s*(\d)\b|\b(all units)\b", t)
+    if m:
+        a["unit"] = m.group(1) or "All units"
+    elif s.pending in ("lecture_quiz", "resources"):  # a bare answer to "Which unit?"
+        b = re.fullmatch(r"\s*([1-5])\s*\.?|.*\ball\b.*", t)
+        if b:
+            a["unit"] = b.group(1) or "All units"
+    x = re.search(r"\bsx-[\w-]+", t)
+    if x:
+        a["extraction_id"] = x.group(0).upper()
+    ids = re.search(r"\b(lp|qp|qz|rs|sx)-[\w-]+", t)
+    has = lambda *w: any(re.search(r"\b" + k + r"\b", t) for k in w)  # noqa: E731
+    if has("status", "progress", "track", "approved", "pending"):
+        code = next((c for c in ("SYN-CS301", "TST101") if c.lower() in t), "")
+        return "check_status", {"query": ids.group(0).upper() if ids else code}
+    if x and has("s2", "lesson plan", "start", "can"):
+        return "lesson_plan_s2", a
+    if x or has("syllabus", "extraction", "s1"):
+        return "syllabus_verify", a
+    if has("question paper", "paper", "blueprint"):
+        return "question_paper", a
+    if has("quiz", "mcqs?", "lecture", "notes"):
+        return "lecture_quiz", a
+    if has("resources?", "links?", "reading", "references?"):
+        return "resources", a
+    if has("lesson plans?", "course file", "plan"):
+        return "lesson_plan", a
+    if s.pending:
+        return s.pending, a
+    return None
+
+
+def keyword_turn(s: Session, text: str) -> dict[str, Any]:
+    r = route(s, text)
+    if not r:
+        return {"content": HELP, "item_id": None, "tool": None}
+    content, item_id = run_tool(s, None, *r)
+    asking = not item_id and content.startswith(("What is your", "Which", '"'))
+    s.pending = r[0] if asking else ""
+    return {"content": content, "item_id": item_id, "tool": r[0]}
+
+
 def turn(s: Session, llm: Llm | None, text: str) -> dict[str, Any]:
     """One faculty message -> {"content", "item_id", "tool"}; at most one tool per turn."""
     s.user_texts.append(text)
@@ -621,8 +676,7 @@ def turn(s: Session, llm: Llm | None, text: str) -> dict[str, Any]:
     if refusal:
         out = {"content": refusal, "item_id": None, "tool": "guard"}
     elif not llm:
-        out = {"content": "The AI models are not configured in this demo right now.", "item_id": None,
-               "tool": None}
+        out = keyword_turn(s, text)
     else:
         sys_msg = {"role": "system", "content": prompt(*AGENT_PROMPT) + f"\nToday (IST): "
                    f"{datetime.now(IST).strftime('%d %b %Y')}."}
@@ -647,7 +701,6 @@ def turn(s: Session, llm: Llm | None, text: str) -> dict[str, Any]:
         except LimitReached as e:
             out = {"content": str(e), "item_id": None, "tool": "limit"}
         except LlmUnavailable:
-            out = {"content": "Sorry, both AI models are unavailable right now. Please try again in a "
-                              "minute.", "item_id": None, "tool": None}
+            out = keyword_turn(s, text)  # models down: code routes by keywords
     s.history += [{"role": "user", "content": text}, {"role": "assistant", "content": out["content"]}]
     return out
