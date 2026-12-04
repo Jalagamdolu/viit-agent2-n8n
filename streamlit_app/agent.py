@@ -339,11 +339,16 @@ def tool_lesson_plan(s: Session, llm: Llm | None, a: dict[str, str]) -> tuple[st
                 notes[n] = {"objective": str(x.get("objective", ""))[:200],
                             "activity": str(x.get("activity", ""))[:160]}
     drafted = sum(1 for n in range(1, len(tops) + 1) if notes.get(n, {}).get("objective"))
-    checks.append(("pass" if drafted == len(tops) else "warn", "AI drafted every topic",
-                   f"{drafted} of {len(tops)} (the faculty fills any gap)"))
-    for r in rows:
-        r.update(objective=notes.get(r["topic_no"], {}).get("objective", ""),
-                 activity=notes.get(r["topic_no"], {}).get("activity", ""))
+    if llm:
+        checks.append(("pass" if drafted == len(tops) else "warn", "AI drafted every topic",
+                       f"{drafted} of {len(tops)} (the faculty fills any gap)"))
+    else:
+        checks.append(("warn", "Objectives and activities",
+                       "not drafted: no AI model in this demo, so the faculty writes them"))
+    if drafted:
+        for r in rows:
+            r.update(objective=notes.get(r["topic_no"], {}).get("objective", ""),
+                     activity=notes.get(r["topic_no"], {}).get("activity", ""))
     it = Item(s.new_id(f"LP-{code}"), "lesson plan", code, "DRAFT", now_iso(),
               card={"type": "lesson_plan", "rows": rows, "checks": checks},
               rules_passed=not any(c[0] == "fail" for c in checks))
@@ -500,19 +505,31 @@ def rule_quiz(unit: int, n: int = 10) -> tuple[list[dict[str, Any]], list[dict[s
             for term in re.findall(r"\*\*([^*]{2,40})\*\*", sent):
                 t = term.strip()
                 if (t.endswith((".", ":")) or t.lower() in _NOT_TERMS or not re.search(r"[A-Za-z]{2}", t)
-                        or len(t.split()) > 4):
+                        or len(t.split()) > 4 or t.lower().startswith(("not ", "no "))):
                     continue
                 plain = sent.replace("**", "")
                 if 40 <= len(plain) <= 260:
                     found.append((t, plain, s["key"]))
     terms = list(dict.fromkeys(t for t, _, _ in found))
     rng = random.Random(f"unit{unit}")
-    out, used = [], set()
-    for t, plain, key in found:
-        if _norm(t) in used:
+    # Spread over the unit: take sections in turn, one question per sentence and per term.
+    by_sec: dict[str, list[tuple[str, str, str]]] = {}
+    for f in found:
+        by_sec.setdefault(f[2], []).append(f)
+    order: list[tuple[str, str, str]] = []
+    while any(by_sec.values()):
+        for k in list(by_sec):
+            if by_sec[k]:
+                order.append(by_sec[k].pop(0))
+    out, used, used_sent = [], set(), set()
+    # pass 1: a new sentence for each question; pass 2 (only if short): sentences may repeat
+    for pass_no, (t, plain, key) in [(1, f) for f in order] + [(2, f) for f in order]:
+        if len(out) >= n:
+            break
+        if _norm(t) in used or (pass_no == 1 and plain in used_sent):
             continue
         stem = re.sub(r"\b" + re.escape(t) + r"\w*", "_____", plain, flags=re.I)
-        if "_____" not in stem:
+        if "_____" not in stem or t.lower() in stem.lower():  # e.g. "queue" left inside "enqueue"
             continue
         sig = lambda x: "".join(sorted(_norm(x).replace(" ", "")))  # noqa: E731
         pool = [d for d in terms if _norm(d) != _norm(t) and sig(d) != sig(t)
@@ -524,8 +541,7 @@ def rule_quiz(unit: int, n: int = 10) -> tuple[list[dict[str, Any]], list[dict[s
         out.append({"question": "Fill in the blank: " + stem, "options": opts, "answer": opts.index(t),
                     "source": key, "evidence": plain, "by": "code"})
         used.add(_norm(t))
-        if len(out) >= n:
-            break
+        used_sent.add(plain)
     return out, srcs
 
 
@@ -622,18 +638,25 @@ def tool_resources(s: Session, llm: Llm | None, a: dict[str, str],
         for u in units:
             ut = [t for t in tops if t["unit_no"] == u]
             want = _words(ut[0]["unit_title"] + " " + " ".join(t["topic"] for t in ut))
-            try:
-                cands = search(ut[0]["unit_title"].split(",")[0] + " data structure", client)
-            except httpx.HTTPError:
-                cands = []
+            queries = [ut[0]["unit_title"].split(",")[0] + " data structure"]
+            if len(units) == 1:  # one unit: also search its first two topics
+                queries += [t["topic"].split(":")[0] for t in ut[:2]]
+            cands = []
+            for q in queries:
+                try:
+                    cands += search(q, client)
+                except httpx.HTTPError:
+                    continue
             seen, scored = set(), []
             for c in cands:
                 if c["url"] in seen:
                     continue
                 seen.add(c["url"])
-                scored.append((len(want & _words(c["title"] + " " + c["snippet"])), c))
+                title_hits = len(want & _words(c["title"]))
+                scored.append((2 * title_hits + len(want & _words(c["snippet"])), title_hits, c))
             scored.sort(key=lambda x: -x[0])
-            top = [c for sc, c in scored if sc > 0][:5]
+            # relevant = the unit's words in the title, and at least 3 matches overall
+            top = [c for sc, th, c in scored if th >= 1 and sc >= 3][:5]
             with ThreadPoolExecutor(max_workers=5) as ex:
                 states = list(ex.map(lambda c: checker(c["url"], client), top))
             for c, st in zip(top, states, strict=True):
