@@ -129,10 +129,17 @@ with st.sidebar:
         for k in ("sess", "msgs", "calls", "llm_log", "sid"):
             S.pop(k, None)
         st.rerun()
+    # plain if/else: a bare conditional expression would be echoed by Streamlit "magic" (st.help)
     with st.expander("AI call log (no text)"):
-        st.dataframe(pd.DataFrame(S.llm_log), hide_index=True) if S.llm_log else st.caption("No calls yet.")
+        if S.llm_log:
+            st.dataframe(pd.DataFrame(S.llm_log), hide_index=True)
+        else:
+            st.caption("No calls yet.")
     with st.expander("Audit log"):
-        st.dataframe(pd.DataFrame(S.sess.audit), hide_index=True) if S.sess.audit else st.caption("Nothing yet.")
+        if S.sess.audit:
+            st.dataframe(pd.DataFrame(S.sess.audit), hide_index=True)
+        else:
+            st.caption("Nothing yet.")
 
 # ---------------------------------------------------------------- header
 st.title("VIIT Agent")
@@ -209,7 +216,10 @@ def card(item_id: str, key: str) -> None:
         if role == "Faculty" and it.status in ("DRAFT", "CHANGES_REQUESTED"):
             if st.button("Submit to HoD", key=f"sub-{key}", disabled=not it.rules_passed):
                 err = ag.submit(S.sess, it.id, role)
-                st.error(err) if err else st.rerun()
+                if err:
+                    st.error(err)
+                else:
+                    st.rerun()
             if not it.rules_passed:
                 st.caption("Fix the failed rule checks first (ask again for a new draft).")
         elif role == "HoD" and it.status == "PENDING_HOD":
