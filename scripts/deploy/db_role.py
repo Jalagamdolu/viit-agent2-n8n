@@ -37,5 +37,8 @@ print(f"""do $$ begin
   end if;
 end $$;
 alter role {ROLE} with login password '{verifier}';
+grant {ROLE} to postgres;                         -- needed to give the role a schema (PG16+)
 create schema if not exists n8n authorization {ROLE};
-alter role {ROLE} set search_path = n8n;""")
+grant create on database postgres to {ROLE};      -- n8n runs CREATE SCHEMA IF NOT EXISTS at start
+alter role {ROLE} set search_path = n8n;
+alter role {ROLE} set client_min_messages = warning;""")

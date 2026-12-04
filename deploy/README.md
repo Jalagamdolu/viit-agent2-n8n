@@ -1,7 +1,10 @@
 # Public demo deployment (₹0)
 
 n8n runs on a **Render free web service** (Docker, `deploy/render/Dockerfile`, Singapore) with its
-database in a **Supabase free project** (Mumbai, schema `n8n`, transaction pooler port 6543, SSL).
+database in a **Supabase free project** (Mumbai, schema `n8n`, **session** pooler port 5432, SSL).
+Not the transaction pooler (6543): n8n needs session settings (search_path) to persist. The `n8n_app` role
+also needs CREATE on the database, because n8n runs `CREATE SCHEMA IF NOT EXISTS` at start and hangs
+(instead of failing) on the permission error.
 Google Sheets / Drive / Gmail stay the app's database and document store, exactly as locally.
 
 Why not Hugging Face Spaces: Spaces allow outbound traffic only on ports 80, 443 and 8080, so n8n

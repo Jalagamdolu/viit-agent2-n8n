@@ -1,0 +1,40 @@
+{
+  "_note": "SYNTHETIC demo data for the Streamlit chat. The directory row is the same as the n8n faculty_directory seed (build/wf_s1.py); the TST101 syllabus is read from data/fixtures/TST101_syllabus.pdf (a synthetic test document); extractions and history are invented demo records.",
+  "faculty_directory": [
+    {"email": "faculty@example.edu", "name": "Synthetic Faculty", "department": "CSE", "role": "faculty", "active": true}
+  ],
+  "tst101": {
+    "course_outcomes": [
+      {"co_id": "CO1", "statement": "Analyse the time complexity of simple algorithms."},
+      {"co_id": "CO2", "statement": "Implement list-based data structures."},
+      {"co_id": "CO3", "statement": "Apply stacks and queues to solve problems."},
+      {"co_id": "CO4", "statement": "Build and traverse tree structures."},
+      {"co_id": "CO5", "statement": "Choose graph and hashing techniques for a task."}
+    ],
+    "units": [
+      {"unit_no": 1, "unit_title": "Arrays and Complexity", "topics": [["Asymptotic notation", 3], ["Array operations", 3], ["Searching", 3]]},
+      {"unit_no": 2, "unit_title": "Linked Lists", "topics": [["Singly linked lists", 3], ["Doubly linked lists", 3], ["Circular lists", 3]]},
+      {"unit_no": 3, "unit_title": "Stacks and Queues", "topics": [["Stack operations", 3], ["Expression evaluation", 3], ["Queues", 3]]},
+      {"unit_no": 4, "unit_title": "Trees", "topics": [["Binary trees", 3], ["Binary search trees", 3], ["Tree traversals", 3]]},
+      {"unit_no": 5, "unit_title": "Graphs and Hashing", "topics": [["Graph representations", 3], ["BFS and DFS", 3], ["Hash tables", 3]]}
+    ]
+  },
+  "syllabus_extractions": [
+    {"extraction_id": "SX-TST101-0001", "course_code": "TST101", "course_name": "Data Structures (Synthetic)", "file_name": "TST101_syllabus.pdf", "faculty_email": "faculty@example.edu", "units_count": 5, "topics_count": 15, "ts": "2026-12-01T05:10:00Z"},
+    {"extraction_id": "SX-TST101-0002", "course_code": "TST101", "course_name": "Data Structures (Synthetic)", "file_name": "TST101_syllabus_rev.pdf", "faculty_email": "faculty@example.edu", "units_count": 5, "topics_count": 14, "ts": "2026-12-02T09:40:00Z"}
+  ],
+  "syllabus_gaps": [
+    {"extraction_id": "SX-TST101-0001", "field": "unit-to-CO mapping", "kind": "missing"},
+    {"extraction_id": "SX-TST101-0002", "field": "unit-to-CO mapping", "kind": "missing"},
+    {"extraction_id": "SX-TST101-0002", "field": "unit 5 hours", "kind": "unclear"}
+  ],
+  "syllabus_verifications": [
+    {"extraction_id": "SX-TST101-0001", "decision": "VERIFIED", "notes": "", "ts": "2026-12-01T06:00:00Z"}
+  ],
+  "history": [
+    {"id": "LP-SYN-CS301-001", "kind": "lesson plan", "course": "SYN-CS301", "status": "HOD_APPROVED", "ts": "2026-11-28T10:15:00Z", "comment": ""},
+    {"id": "QP-SYN-CS301-001", "kind": "question paper", "course": "SYN-CS301", "status": "CHANGES_REQUESTED", "ts": "2026-11-30T08:05:00Z", "comment": "Part B needs one more CO4 question."},
+    {"id": "QZ-SYN-CS301-U2-001", "kind": "lecture material + quiz", "course": "SYN-CS301", "status": "PENDING_HOD", "ts": "2026-12-02T11:20:00Z", "comment": ""},
+    {"id": "SX-TST101-0001", "kind": "syllabus extraction (S1)", "course": "TST101", "status": "VERIFIED", "ts": "2026-12-01T06:00:00Z", "comment": ""}
+  ]
+}

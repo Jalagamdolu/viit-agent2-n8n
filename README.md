@@ -10,6 +10,15 @@ Gmail / Forms as the database, document store and notification channel.
 > calendar and all CO/PO lists in `data/` are made up. No real faculty, student or exam data is in
 > this repository.
 
+## Try it online
+
+**Chat demo: https://viit-agent-n8n.streamlit.app** (demo faculty email `faculty@example.edu`).
+
+A Streamlit chat (`streamlit_app/`) with the same seven tools and rules as the n8n agent. When the
+`N8N_CHAT_WEBHOOK` secret points to a running n8n instance, messages go to the real n8n agent
+(badge "Answered by the live n8n agent"); otherwise a Python port of the agent answers ("Demo
+mode"). Limits: 10 AI calls per session, 100 per day. Details: [docs/streamlit.md](docs/streamlit.md).
+
 ## What it does
 
 Faculty talk to the **VIIT Agent** in n8n's hosted chat ("I need a lesson plan for TST101",
@@ -194,4 +203,6 @@ prompts/      versioned prompts per task (never edited in place; add v<N+1>)
 data/         synthetic seed CSVs, source notes, syllabus PDF fixtures
 scripts/      guarded import, publish check list, export sanitizer, volume backup
 docs/         user guide, demo script, credentials checklist, S1/S2 design + test report
+streamlit_app/ public chat demo (Python port of the agent + live n8n mode), tests/
+deploy/       Render + Supabase deploy kit for the n8n instance itself
 ```

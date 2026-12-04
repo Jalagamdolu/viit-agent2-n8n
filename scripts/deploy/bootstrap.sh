@@ -9,7 +9,7 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/../.."
 C=viit-n8n-deploy
-TMP=$(mktemp -d)
+TMP=$(cygpath -m "$(mktemp -d)")  # Windows-style path: usable by bash, python and docker
 cleanup() { docker rm -f "$C" >/dev/null 2>&1 || true; rm -rf "$TMP"; }
 trap cleanup EXIT
 
@@ -32,9 +32,12 @@ EOF
 # Workflows built with the public URL into a temp folder; the committed JSON stays on localhost.
 BASE=$(grep -E '^PUBLIC_BASE_URL=' .env.deploy | cut -d= -f2- | tr -d '\r')
 mkdir -p "$TMP/wf"
-(cd build && PUBLIC_BASE_URL="$BASE" python build_all.py hod@example.edu >/dev/null)
+# (S1 is not rebuilt: it takes the Drive folder ids as arguments and has no form links.)
+(cd build && export PUBLIC_BASE_URL="$BASE" && python build_all.py hod@example.edu >/dev/null \
+  && python wf_s2.py >/dev/null && python wf_s2doc.py >/dev/null)
 for f in workflows/*.json; do case "$(basename "$f")" in _*) ;; *) cp "$f" "$TMP/wf/";; esac; done
-(cd build && python build_all.py hod@example.edu >/dev/null)
+(cd build && python build_all.py hod@example.edu >/dev/null && python wf_s2.py >/dev/null \
+  && python wf_s2doc.py >/dev/null)
 git diff --quiet -- workflows || { echo "committed workflow JSON changed by the rebuild; stopping"; exit 1; }
 grep -l "localhost:5678" "$TMP"/wf/*.json | grep -vE 'n8n-export' && { echo "localhost link left in deploy build"; exit 1; } || true
 
