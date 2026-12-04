@@ -35,6 +35,7 @@
     {"id": "LP-SYN-CS301-001", "kind": "lesson plan", "course": "SYN-CS301", "status": "HOD_APPROVED", "ts": "2026-11-28T10:15:00Z", "comment": ""},
     {"id": "QP-SYN-CS301-001", "kind": "question paper", "course": "SYN-CS301", "status": "CHANGES_REQUESTED", "ts": "2026-11-30T08:05:00Z", "comment": "Part B needs one more CO4 question."},
     {"id": "QZ-SYN-CS301-U2-001", "kind": "lecture material + quiz", "course": "SYN-CS301", "status": "PENDING_HOD", "ts": "2026-12-02T11:20:00Z", "comment": ""},
+    {"id": "TST101-S2-v25", "kind": "lesson plan (S2)", "course": "TST101", "status": "CHANGES_REQUESTED", "ts": "2026-12-02T12:35:00Z", "comment": "Add one revision session before Mid-1."},
     {"id": "SX-TST101-0001", "kind": "syllabus extraction (S1)", "course": "TST101", "status": "VERIFIED", "ts": "2026-12-01T06:00:00Z", "comment": ""}
   ]
 }

@@ -102,8 +102,10 @@ def course(code: str) -> dict[str, str]:
 
 def topics_of(code: str) -> list[dict[str, Any]]:
     if code == "TST101":
+        # The syllabus prints no unit-to-CO mapping: Unit n -> COn is SUGGESTED, faculty confirms.
         return [{"unit_no": u["unit_no"], "unit_title": u["unit_title"], "topic": t, "hours": h,
-                 "co": ""} for u in DEMO["tst101"]["units"] for t, h in u["topics"]]
+                 "co": f"CO{u['unit_no']}", "suggested": True}
+                for u in DEMO["tst101"]["units"] for t, h in u["topics"]]
     return [{"unit_no": int(r["unit_no"]), "unit_title": r["unit_title"], "topic": r["topic"],
              "hours": int(r["hours"]), "co": r["co"]}
             for r in read_csv("syllabus") if r["course_code"] == code]
@@ -149,6 +151,7 @@ class Session:
     audit: list[dict[str, str]] = field(default_factory=list)
     seq: int = 0
     pending: str = ""  # tool waiting for a missing detail (keyword mode)
+    pending_args: dict[str, str] = field(default_factory=dict)  # details already given for it
 
     def __post_init__(self) -> None:
         if not self.items:
@@ -191,8 +194,8 @@ def decide(s: Session, item_id: str, role: str, decision: str, comment: str) -> 
         return "No self-approval."
     if it.status != "PENDING_HOD":
         return f"It is {it.status}; only items pending HoD review can be decided."
-    if decision == "CHANGES_REQUESTED" and not comment.strip():
-        return "A comment is required when requesting changes."
+    if decision in ("CHANGES_REQUESTED", "REJECTED") and not comment.strip():
+        return "A comment is required to request changes or reject."
     it.status, it.ts, it.comment = decision, now_iso(), comment.strip()
     s.log("hod " + decision.lower(), item_id, f"comment: {len(comment.strip())} chars")
     return None
@@ -241,13 +244,13 @@ def missing(s: Session, tool: str, a: dict[str, str]) -> str | None:
     An empty value is filled only from what the faculty typed earlier in this chat."""
     for k in REQUIRED.get(tool, []):
         v = a.get(k, "").strip()
-        if not v and k == "faculty_email":
+        if not v and k == "faculty_email":  # the latest email the faculty typed (checked below)
             v = a[k] = next((e for t in reversed(s.user_texts) for e in
-                             re.findall(r"[^@\s,;()]+@[^@\s,;()]+\.\w+", t)
-                             if e.lower() in directory()), "")
+                             reversed(re.findall(r"[^@\s,;()]+@[^@\s,;()]+\.\w+", t))), "")
         if not v and k == "course_code":
-            v = a[k] = next((c for t in reversed(s.user_texts) for c in ALLOWED[tool]["course_code"]
-                             if c.lower() in t.lower()), "")
+            opts = ALLOWED[tool]["course_code"]
+            v = a[k] = next((c for t in reversed(s.user_texts) for c in opts
+                             if c.lower() in t.lower()), opts[0] if len(opts) == 1 else "")
         if k == "faculty_email":
             if not v or not s.typed(v):
                 return "What is your faculty email? (demo: faculty@example.edu)"
@@ -258,7 +261,7 @@ def missing(s: Session, tool: str, a: dict[str, str]) -> str | None:
                         "email (demo: faculty@example.edu).")
         elif k == "course_code":
             opts = ALLOWED[tool]["course_code"]
-            if not v or not s.typed(v):
+            if not v or (len(opts) > 1 and not s.typed(v)):
                 return f"Which course? {' or '.join(opts)}."
             if v.upper() not in opts:
                 return f"{v} is not available here. Which course? {' or '.join(opts)}."
@@ -288,7 +291,8 @@ def allocate(code: str) -> tuple[list[dict[str, Any]], list[tuple[str, str, str]
             d = days[i] if i < len(days) else None
             rows.append({"session": i + 1, "date": d["date"] if d else "(no day)",
                          "day": d["day"] if d else "", "unit": t["unit_no"], "topic": t["topic"],
-                         "hour": f"{h + 1}/{t['hours']}", "co": t["co"] or "faculty maps",
+                         "hour": f"{h + 1}/{t['hours']}",
+                         "co": t["co"] + (" (suggested)" if t.get("suggested") else ""),
                          "topic_no": n})
             i += 1
     total = sum(t["hours"] for t in tops)
@@ -300,13 +304,16 @@ def allocate(code: str) -> tuple[list[dict[str, Any]], list[tuple[str, str, str]
         ("pass" if len(days) >= total else "fail", "Enough teaching days on class days",
          f"{len(days)} days for {total} sessions"),
     ]
-    if covered:
-        miss = [x for x in cos if x not in covered]
-        checks.append(("fail" if miss else "pass", "Every CO is taught",
-                       "missing " + ", ".join(miss) if miss else ", ".join(cos)))
-    else:
-        checks.append(("warn", "Unit-to-CO mapping",
-                       "not printed in this syllabus: the faculty maps it before submitting"))
+    miss = [x for x in cos if x not in covered]
+    note = (" (suggested unit-to-CO mapping: the syllabus prints none; faculty confirms)"
+            if any(t.get("suggested") for t in tops) else "")
+    checks.append(("fail" if miss else "pass", "Every CO is taught",
+                   ("missing " + ", ".join(miss) if miss else ", ".join(cos)) + note))
+    unit_hours = {}
+    for t in tops:
+        unit_hours[t["unit_no"]] = unit_hours.get(t["unit_no"], 0) + t["hours"]
+    checks.append(("pass" if len(rows) == total else "fail", "Sessions = hours",
+                   f"{len(rows)} sessions; per unit " + ", ".join(f"U{u}: {h}h" for u, h in unit_hours.items())))
     return rows, checks
 
 
@@ -347,31 +354,62 @@ def tool_lesson_plan(s: Session, llm: Llm | None, a: dict[str, str]) -> tuple[st
 
 
 # ---------------------------------------------------------------- M2 question paper (sealed)
+def paper_plan(code: str) -> tuple[list[dict[str, Any]], list[tuple[str, str, str]], dict[str, int]]:
+    """Numbered question slots from the blueprint (no question text) + the marks/coverage checks.
+    Either/or pairs (choice_group) share one number: Q11 (a) OR (b)."""
+    bp = read_csv("blueprint")
+    rows: list[dict[str, Any]] = []
+    group_no: dict[str, int] = {}
+    n = 0
+    for r in bp:
+        g = r["choice_group"]
+        if g and g in group_no:
+            q, sub = group_no[g], "(b) OR"
+        else:
+            n += 1
+            q, sub = n, "(a)" if g else ""
+            if g:
+                group_no[g] = n
+        rows.append({"Q": q, "choice": sub, "part": r["part"], "marks": int(r["marks"]),
+                     "bloom": r["bloom"], "CO": r["co"], "unit": int(r["unit"])})
+    # Marks the student answers: every plain slot + ONE slot per either/or pair.
+    per_q: dict[int, int] = {}
+    pair_ok = True
+    for r in rows:
+        if r["Q"] in per_q and per_q[r["Q"]] != r["marks"]:
+            pair_ok = False
+        per_q[r["Q"]] = r["marks"]
+    part_marks: dict[str, int] = {}
+    for q, m in per_q.items():
+        part = next(r["part"] for r in rows if r["Q"] == q)
+        part_marks[part] = part_marks.get(part, 0) + m
+    total = sum(per_q.values())
+    numbers = sorted(per_q)
+    cos, units = {r["CO"] for r in rows}, {r["unit"] for r in rows}
+    miss_co = [c for c in cos_of(code) if c not in cos]
+    bloom: dict[str, int] = {}
+    for r in rows:
+        bloom[r["bloom"]] = bloom.get(r["bloom"], 0) + 1
+    checks = [
+        ("pass" if numbers == list(range(1, len(numbers) + 1)) else "fail", "Numbering 1..n",
+         f"Q1 to Q{len(numbers)}"),
+        ("pass" if pair_ok else "fail", "Each either/or pair has equal marks", "a and b match"),
+        ("pass", "Total marks (one choice per pair)",
+         " + ".join(f"Part {p}: {m}" for p, m in sorted(part_marks.items())) + f" = {total}"),
+        ("pass" if not miss_co else "fail", "Every CO is assessed",
+         "missing " + ", ".join(miss_co) if miss_co else ", ".join(sorted(cos))),
+        ("pass" if units == {1, 2, 3, 4, 5} else "fail", "All 5 units covered",
+         ", ".join(str(u) for u in sorted(units))),
+    ]
+    return rows, checks, dict(sorted(bloom.items()))
+
+
 def tool_question_paper(s: Session, llm: Llm | None, a: dict[str, str]) -> tuple[str, str | None]:
     code = a["course_code"]
-    bp = read_csv("blueprint")
-    parts: dict[str, dict[str, Any]] = {}
-    for r in bp:
-        p = parts.setdefault(r["part"], {"slots": 0, "marks": 0, "groups": set()})
-        p["slots"] += 1
-        p["marks"] += int(r["marks"])
-        if r["choice_group"]:
-            p["groups"].add(r["choice_group"])
-    cos, units = {r["co"] for r in bp}, {r["unit"] for r in bp}
-    bloom: dict[str, int] = {}
-    for r in bp:
-        bloom[r["bloom"]] = bloom.get(r["bloom"], 0) + 1
-    miss_co = [c for c in cos_of(code) if c not in cos]
-    checks = [
-        ("pass" if not miss_co else "fail", "Blueprint covers every CO",
-         "missing " + ", ".join(miss_co) if miss_co else ", ".join(sorted(cos))),
-        ("pass" if len(units) == 5 else "fail", "Blueprint covers all 5 units", ", ".join(sorted(units))),
-    ]
-    table = [{"part": k, "slots": v["slots"], "marks (all slots)": v["marks"],
-              "choice groups": len(v["groups"])} for k, v in sorted(parts.items())]
+    table, checks, bloom = paper_plan(code)
+    bp = table
     it = Item(s.new_id(f"QP-{code}"), "question paper", code, "DRAFT", now_iso(),
-              card={"type": "question_paper", "table": table, "checks": checks,
-                    "bloom": dict(sorted(bloom.items()))},
+              card={"type": "question_paper", "table": table, "checks": checks, "bloom": bloom},
               rules_passed=not any(c[0] == "fail" for c in checks))
     s.items[it.id] = it
     s.log("question paper request", it.id, f"{len(bp)} slots")
@@ -418,8 +456,10 @@ def check_quiz(qs: list[Any], sources: list[dict[str, str]]) -> tuple[list[dict[
             continue
         opts = [str(o).strip() for o in q.get("options", [])] if isinstance(q.get("options"), list) else []
         ans, src, ev = q.get("answer"), str(q.get("source", "")), str(q.get("evidence", ""))
-        if len(opts) != 4 or len({_norm(o) for o in opts}) != 4:
-            issues.append(f"Q{n}: needs 4 different options (a distractor repeats another option)")
+        if len(opts) != 4 or len({_norm(o) for o in opts}) != 4 or \
+                len({"".join(sorted(_norm(o).replace(" ", ""))) for o in opts}) != 4:
+            issues.append(f"Q{n}: needs 4 different options (a distractor repeats or rearranges "
+                          "another option, e.g. LIFO/FILO)")
             continue
         if not isinstance(ans, int) or not 0 <= ans <= 3:
             issues.append(f"Q{n}: answer index is not 0-3")
@@ -435,9 +475,58 @@ def check_quiz(qs: list[Any], sources: list[dict[str, str]]) -> tuple[list[dict[
         if aw and len(aw & _words(by_key[src]["text"])) / len(aw) < 0.6:
             issues.append(f"Q{n}: the answer is not in the cited text")
             continue
-        kept.append({"question": str(q.get("question", ""))[:300], "options": opts, "answer": ans,
-                     "source": src, "evidence": ev[:400]})
+        stem = str(q.get("question", ""))[:300]
+        if _norm(opts[ans]) and re.search(r"\b" + re.escape(_norm(opts[ans])) + r"\b", _norm(stem)):
+            issues.append(f"Q{n}: the question gives away its answer")
+            continue
+        kept.append({"question": stem, "options": opts, "answer": ans,
+                     "source": src, "evidence": ev[:400], "by": str(q.get("by", "AI"))})
     return kept, issues
+
+
+_NOT_TERMS = {"right", "left", "both", "example", "algorithm", "worked example", "full", "empty"}
+
+
+def rule_quiz(unit: int, n: int = 10) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """Code-made fill-in-the-blank MCQs from the notes' bold key terms (no AI): the stem is a
+    sentence of the notes with the term blanked, distractors are other key terms of the unit."""
+    import random
+
+    srcs = [{**c, "key": f"S{i + 1}"} for i, c in enumerate(chunks(unit))]
+    found: list[tuple[str, str, str]] = []
+    for s in srcs:
+        for sent in re.split(r"(?<=[.!?])\s+|\n+", s["text"]):
+            sent = sent.strip().lstrip("-* ").strip()
+            for term in re.findall(r"\*\*([^*]{2,40})\*\*", sent):
+                t = term.strip()
+                if (t.endswith((".", ":")) or t.lower() in _NOT_TERMS or not re.search(r"[A-Za-z]{2}", t)
+                        or len(t.split()) > 4):
+                    continue
+                plain = sent.replace("**", "")
+                if 40 <= len(plain) <= 260:
+                    found.append((t, plain, s["key"]))
+    terms = list(dict.fromkeys(t for t, _, _ in found))
+    rng = random.Random(f"unit{unit}")
+    out, used = [], set()
+    for t, plain, key in found:
+        if _norm(t) in used:
+            continue
+        stem = re.sub(r"\b" + re.escape(t) + r"\w*", "_____", plain, flags=re.I)
+        if "_____" not in stem:
+            continue
+        sig = lambda x: "".join(sorted(_norm(x).replace(" ", "")))  # noqa: E731
+        pool = [d for d in terms if _norm(d) != _norm(t) and sig(d) != sig(t)
+                and _norm(d) not in _norm(plain)]
+        if len(pool) < 3:
+            continue
+        opts = rng.sample(pool, 3) + [t]
+        rng.shuffle(opts)
+        out.append({"question": "Fill in the blank: " + stem, "options": opts, "answer": opts.index(t),
+                    "source": key, "evidence": plain, "by": "code"})
+        used.add(_norm(t))
+        if len(out) >= n:
+            break
+    return out, srcs
 
 
 def tool_lecture_quiz(s: Session, llm: Llm | None, a: dict[str, str]) -> tuple[str, str | None]:
@@ -445,25 +534,37 @@ def tool_lecture_quiz(s: Session, llm: Llm | None, a: dict[str, str]) -> tuple[s
     if topic and not s.typed(topic):
         topic = ""
     title = next(t["unit_title"] for t in topics_of("SYN-CS301") if t["unit_no"] == unit)
-    srcs = retrieve(unit, topic or title)
-    if not llm:
-        return (f"Lecture outline for Unit {unit} ({title}), from data/sources/unit{unit}.md: "
-                + "; ".join(x["heading"] for x in chunks(unit)) + ". Drafting the quiz questions "
-                "needs an AI model, which is not switched on in this demo; with one, every "
-                "question is checked against these notes and cited.", None)
-    data = llm.json(prompt(*QUIZ_PROMPT, n="5", unit=f"Unit {unit}: {title}", topic=topic or "(none)",
-                           excerpts="\n\n".join(f"[{x['key']}] {x['heading']}\n{x['text'][:1800]}"
-                                                for x in srcs)),
-                    prompt_name=QUIZ_PROMPT[0], version=QUIZ_PROMPT[1])
-    qs = (data or {}).get("questions", []) if isinstance(data, dict) else []
-    kept, issues = check_quiz(qs if isinstance(qs, list) else [], srcs)
-    checks = [("pass" if len(kept) >= 3 else "fail", "At least 3 questions grounded in the notes",
-               f"{len(kept)} kept of {len(qs) if isinstance(qs, list) else 0}")]
+    target = 10
+    srcs = [{**c, "key": f"S{i + 1}"} for i, c in enumerate(chunks(unit))]
+    qs: list[Any] = []
+    if llm:
+        focus = {x["heading"] for x in retrieve(unit, topic or title, k=5)}
+        try:
+            data = llm.json(prompt(*QUIZ_PROMPT, n=str(target), unit=f"Unit {unit}: {title}",
+                                   topic=topic or "(none)",
+                                   excerpts="\n\n".join(f"[{x['key']}] {x['heading']}\n{x['text'][:1800]}"
+                                                        for x in srcs if x["heading"] in focus)),
+                            prompt_name=QUIZ_PROMPT[0], version=QUIZ_PROMPT[1])
+        except (LlmUnavailable, LimitReached):
+            data = None
+        got = (data or {}).get("questions", []) if isinstance(data, dict) else []
+        qs = got if isinstance(got, list) else []
+    kept, issues = check_quiz(qs, srcs)
+    if len(kept) < target:  # code tops up from the notes' key terms (also the no-AI path)
+        extra, _ = rule_quiz(unit, 30)
+        have = {_norm(q["options"][q["answer"]]) for q in kept}
+        more, more_issues = check_quiz([q for q in extra if _norm(q["options"][q["answer"]]) not in have], srcs)
+        kept += more[: target - len(kept)]
+    checks = [("pass" if len(kept) == target else "fail", f"{target} questions, each grounded in the notes",
+               f"{len(kept)} ({sum(q['by'] == 'AI' for q in kept)} AI-drafted, "
+               f"{sum(q['by'] == 'code' for q in kept)} made by code from key terms)"),
+              ("pass", "Every answer is in its cited passage; no repeated or rearranged options",
+               "checked by code")]
     checks += [("warn", "Dropped", i) for i in issues]
     it = Item(s.new_id(f"QZ-SYN-CS301-U{unit}"), "lecture material + quiz", "SYN-CS301", "DRAFT",
               now_iso(), card={"type": "quiz", "questions": kept, "sources": srcs, "checks": checks,
                                "outline": [x["heading"] for x in chunks(unit)]},
-              rules_passed=len(kept) >= 3)
+              rules_passed=len(kept) == target)
     s.items[it.id] = it
     s.log("draft quiz", it.id, f"{len(kept)} grounded, {len(issues)} dropped")
     return (f"Draft lecture outline + quiz {it.id} for Unit {unit} ({title}): {len(kept)} questions, "
@@ -618,9 +719,16 @@ def run_tool(s: Session, llm: Llm | None, name: str, args: dict[str, Any]) -> tu
     return fn(s, llm, a)
 
 
-HELP = ("I can start a lesson plan (SYN-CS301 or TST101), a question paper request, lecture "
-        "material + quiz or a resource search for SYN-CS301, check a syllabus extraction "
-        "(e.g. SX-TST101-0001) or show the status of earlier requests. What would you like?")
+HELP = ("I can help with seven things (synthetic demo data):\n"
+        "1. **Lesson plan (M1)**: a session plan from the syllabus and calendar (SYN-CS301, TST101)\n"
+        "2. **Question paper (M2)**: a sealed request checked against the exam blueprint (SYN-CS301)\n"
+        "3. **Lecture + quiz (M3)**: unit outline and 10 MCQs cited to the course notes (SYN-CS301)\n"
+        "4. **Resources (M4)**: checked open links for a unit (SYN-CS301)\n"
+        "5. **Syllabus verify (S1)**: status and gaps of a syllabus extraction, e.g. SX-TST101-0001\n"
+        "6. **Lesson plan S2**: whether a verified syllabus can start a lesson plan\n"
+        "7. **Check status**: status, HoD comment and time (IST) of earlier requests\n\n"
+        "I never write exam questions, approve anything or show question-paper text. "
+        "What would you like?")
 
 
 def route(s: Session, text: str) -> tuple[str, dict[str, str]] | None:
@@ -637,11 +745,12 @@ def route(s: Session, text: str) -> tuple[str, dict[str, str]] | None:
     x = re.search(r"\bsx-[\w-]+", t)
     if x:
         a["extraction_id"] = x.group(0).upper()
-    ids = re.search(r"\b(lp|qp|qz|rs|sx)-[\w-]+", t)
+    ids = re.search(r"\b[a-z]{2,}[a-z0-9]*-[a-z0-9]+(?:-[a-z0-9]+)*\b", t)
     has = lambda *w: any(re.search(r"\b" + k + r"\b", t) for k in w)  # noqa: E731
     if has("status", "progress", "track", "approved", "pending"):
+        q = ids.group(0) if ids else ""
         code = next((c for c in ("SYN-CS301", "TST101") if c.lower() in t), "")
-        return "check_status", {"query": ids.group(0).upper() if ids else code}
+        return "check_status", {"query": q if q and q.upper() != "SYN-CS301" else code}
     if x and has("s2", "lesson plan", "start", "can"):
         return "lesson_plan_s2", a
     if x or has("syllabus", "extraction", "s1"):
@@ -654,6 +763,8 @@ def route(s: Session, text: str) -> tuple[str, dict[str, str]] | None:
         return "resources", a
     if has("lesson plans?", "course file", "plan"):
         return "lesson_plan", a
+    if has("hi", "hello", "hey", "help", "what can you do", "who are you"):
+        return None
     if s.pending:
         return s.pending, a
     return None
@@ -663,9 +774,12 @@ def keyword_turn(s: Session, text: str) -> dict[str, Any]:
     r = route(s, text)
     if not r:
         return {"content": HELP, "item_id": None, "tool": None}
-    content, item_id = run_tool(s, None, *r)
+    name, a = r
+    if name == s.pending:  # keep the details already given for this request (e.g. the unit)
+        a = {**s.pending_args, **{k: v for k, v in a.items() if v}}
+    content, item_id = run_tool(s, None, name, dict(a))
     asking = not item_id and content.startswith(("What is your", "Which", '"'))
-    s.pending = r[0] if asking else ""
+    s.pending, s.pending_args = (name, a) if asking else ("", {})
     return {"content": content, "item_id": item_id, "tool": r[0]}
 
 

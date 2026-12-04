@@ -8,8 +8,8 @@
 | Demo | no webhook, or it is unreachable or fails | `streamlit_app/agent.py`, a Python port; badge *Demo mode* |
 
 Without any AI key the app still works: code picks the tool from keywords (status, lesson plan,
-question paper, resources, syllabus S1/S2, refusals, HoD approval); only the quiz questions need a
-model. Requests to write exam questions, show a question paper or approve something are refused by a
+question paper, resources, syllabus S1/S2, quiz, refusals, HoD approval). Without a model the quiz is
+made by code: fill-in-the-blank MCQs from the notes' key terms, each cited, distractors from the same unit. Requests to write exam questions, show a question paper or approve something are refused by a
 code check before any model sees them, in both modes.
 
 ## The Python agent (demo mode)
@@ -38,8 +38,11 @@ HoD in the sidebar simulates the HoD's Approve / Request changes (comment requir
 approves their own work. The sidebar shows the AI call log (model, prompt and version, tokens;
 never text) and the audit log.
 
-**Limits:** 10 AI calls per session and 100 per IST day for the whole app, with a friendly
-message when reached. A lesson plan or quiz request is 2 calls; a refusal is 0.
+**Limits:** 10 requests per session and 100 per IST day for the whole app, with a friendly
+message when reached (with a key: each AI call; without: each message that runs a tool; refusals
+are free). HoD can Approve, Request changes or Reject (comment required for the last two);
+approved items download as CSV (lesson plan, resources, the question paper's slot plan, never its
+text) or Markdown (quiz with answer key).
 
 ## Run locally
 ```powershell

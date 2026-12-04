@@ -25,7 +25,7 @@ SESSION_LIMIT, DAILY_LIMIT = 10, 100
 LIVE_BADGE, DEMO_BADGE = "Answered by the live n8n agent", "Demo mode"
 GUARD_BADGE = "Refused by the app's rule check (no AI call)"
 STATUS_COLOR = {"DRAFT": "gray", "PENDING_HOD": "orange", "HOD_APPROVED": "green",
-                "CHANGES_REQUESTED": "red", "VERIFIED": "green"}
+                "CHANGES_REQUESTED": "orange", "REJECTED": "red", "VERIFIED": "green"}
 
 st.set_page_config(page_title="VIIT Agent", page_icon="🎓", layout="wide")
 
@@ -90,14 +90,17 @@ S = st.session_state
 if "sess" not in S:
     S.sess, S.msgs, S.calls, S.llm_log = ag.Session(), [], 0, []
     S.sid = "st-" + uuid.uuid4().hex[:12]
+if "flash" not in S:
+    S.flash = {}
 
 
 def take() -> str | None:
     if S.calls >= SESSION_LIMIT:
-        return (f"You have used this session's {SESSION_LIMIT} AI calls. Open the app in a new tab "
-                "to start a new session, or try again later.")
+        return (f"You have used this session's {SESSION_LIMIT} requests (a demo limit that keeps "
+                "it free for everyone). Click **New chat** in the sidebar to start a new session, "
+                "or try again later.")
     if not daily().take():
-        return (f"This public demo has reached its limit of {DAILY_LIMIT} AI calls for today. "
+        return (f"This public demo has reached its limit of {DAILY_LIMIT} requests for today. "
                 "Please try again tomorrow (the limit resets at midnight IST).")
     S.calls += 1
     return None
@@ -118,7 +121,9 @@ with st.sidebar:
     if not (secret("GEMINI_API_KEY") or secret("GROQ_API_KEY")):
         st.caption("AI model: off (no key set). Code picks the tool from keywords; the rules, "
                    "checks and approvals are the same.")
-    st.metric("AI calls left (this session)", SESSION_LIMIT - S.calls)
+    st.metric("Requests left (this session)", SESSION_LIMIT - S.calls,
+              help="Each AI call counts; with no AI key, each message that runs a tool counts. "
+                   "Refusals are free.")
     st.caption(f"Today, whole app: {daily().left()} of {DAILY_LIMIT} left")
     if st.button("New chat"):
         for k in ("sess", "msgs", "calls", "llm_log", "sid"):
@@ -180,14 +185,14 @@ def card(item_id: str, key: str) -> None:
             df = pd.DataFrame(c["rows"]).drop(columns=["topic_no"])
             st.dataframe(df, hide_index=True, height=260)
         elif c.get("type") == "question_paper":
-            st.dataframe(pd.DataFrame(c["table"]), hide_index=True)
+            st.dataframe(pd.DataFrame(c["table"]), hide_index=True, height=260)
             st.caption("Bloom's levels across slots: " + ", ".join(f"{k}: {v}" for k, v in c["bloom"].items())
                        + ". 🔒 Question text is sealed: drafted and stored only in the restricted module.")
         elif c.get("type") == "quiz":
             st.caption("Lecture outline (Unit notes): " + " · ".join(c["outline"]))
             src = {s["key"]: s for s in c["sources"]}
             for n, q in enumerate(c["questions"], 1):
-                st.markdown(f"**Q{n}. {q['question']}**")
+                st.markdown(f"**Q{n}. {q['question']}**" + (" _(code)_" if q.get("by") == "code" else ""))
                 st.markdown("\n".join(f"{'abcd'[i]}) {o}" for i, o in enumerate(q["options"])))
                 s = src[q["source"]]
                 st.caption(f"Source [{q['source']}] {s['file']} › {s['heading']}: “{q['evidence']}”")
@@ -208,16 +213,44 @@ def card(item_id: str, key: str) -> None:
             if not it.rules_passed:
                 st.caption("Fix the failed rule checks first (ask again for a new draft).")
         elif role == "HoD" and it.status == "PENDING_HOD":
-            note = st.text_input("HoD comment (required to request changes)", key=f"note-{key}")
-            a, b = st.columns(2)
-            if a.button("Approve", key=f"ok-{key}", type="primary"):
-                err = ag.decide(S.sess, it.id, role, "HOD_APPROVED", note)
-                st.error(err) if err else st.rerun()
-            if b.button("Request changes", key=f"rc-{key}"):
-                err = ag.decide(S.sess, it.id, role, "CHANGES_REQUESTED", note)
-                st.error(err) if err else st.rerun()
+            note = st.text_input("HoD comment (required to request changes or reject)", key=f"note-{key}")
+            a, b, r = st.columns(3)
+            for col, label, dec, kind in ((a, "Approve", "HOD_APPROVED", "primary"),
+                                          (b, "Request changes", "CHANGES_REQUESTED", "secondary"),
+                                          (r, "Reject", "REJECTED", "secondary")):
+                if col.button(label, key=f"{dec}-{key}", type=kind):  # type: ignore[arg-type]
+                    err = ag.decide(S.sess, it.id, role, dec, note)
+                    if err:
+                        S.flash[it.id] = err
+                    st.rerun()
+            if S.flash.get(it.id):
+                st.error(S.flash.pop(it.id))
         elif it.status == "PENDING_HOD":
             st.caption("Waiting for the HoD. Switch “Act as” to HoD in the sidebar to simulate the review.")
+        if it.status == "HOD_APPROVED":
+            name, data, mime = download(it)
+            st.download_button(f"Download {name}", data, file_name=name, mime=mime, key=f"dl-{key}")
+        elif it.status in ("DRAFT", "PENDING_HOD", "CHANGES_REQUESTED"):
+            st.caption("Download unlocks after HoD approval.")
+
+
+def download(it: ag.Item) -> tuple[str, bytes, str]:
+    """Approved items only. A question paper download is its slot plan: the text stays sealed."""
+    c = it.card
+    if c.get("type") in ("lesson_plan", "question_paper", "resources"):
+        rows = c["table"] if c["type"] == "question_paper" else c["rows"]
+        df = pd.DataFrame(rows).drop(columns=["topic_no"], errors="ignore")
+        suffix = "-slot-plan" if c["type"] == "question_paper" else ""
+        return f"{it.id}{suffix}.csv", df.to_csv(index=False).encode("utf-8"), "text/csv"
+    src = {s["key"]: s for s in c.get("sources", [])}
+    lines = [f"# {it.id}: Unit quiz (synthetic, HoD approved)", ""]
+    for n, q in enumerate(c.get("questions", []), 1):
+        lines += [f"**Q{n}.** {q['question']}"] + [f"- {'abcd'[i]}) {o}" for i, o in enumerate(q["options"])]
+        s = src.get(q["source"], {})
+        lines += [f"  _Source: {s.get('file', '')} > {s.get('heading', '')}_", ""]
+    lines += ["## Answer key", ", ".join(f"Q{n}: {'abcd'[q['answer']]}"
+                                          for n, q in enumerate(c.get("questions", []), 1))]
+    return f"{it.id}.md", "\n".join(lines).encode("utf-8"), "text/markdown"
 
 
 # ---------------------------------------------------------------- chat
@@ -246,6 +279,7 @@ if text:
     with st.chat_message("assistant"), st.spinner("Working…"):
         reply: dict[str, Any] | None = None
         refusal = ag.guard(text)  # same code check in both modes, before any model sees it
+        model = llm()
         if refusal:
             reply = {"content": refusal, "item_id": None, "badge": GUARD_BADGE}
             S.sess.user_texts.append(text)
@@ -264,7 +298,11 @@ if text:
                     n8n_reachable.clear()
                     S.calls -= 1  # the call failed; the Python agent takes over below
         if reply is None:
-            out = ag.turn(S.sess, llm(), text)
-            reply = {"content": out["content"], "item_id": out["item_id"], "badge": DEMO_BADGE}
+            refused = None if model else take()  # no AI key: each message counts as one request
+            if refused:
+                reply = {"content": refused, "item_id": None, "badge": DEMO_BADGE}
+            else:
+                out = ag.turn(S.sess, model, text)
+                reply = {"content": out["content"], "item_id": out["item_id"], "badge": DEMO_BADGE}
     S.msgs.append({"role": "assistant", **reply})
     st.rerun()
